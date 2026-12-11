@@ -98,7 +98,7 @@ El Analista agrupa a los alumnos por el mismo error. El agente de refuerzo gener
 | Artista | Personajes, fondos e imagenes segun el formato |
 | Constructor | Genera el juego a partir de plantillas y publica enlace y QR |
 | Probador | Juega el juego en un navegador automatizado y corrige errores antes de la revision del profesor |
-| Tutor en el juego | Pistas progresivas sin dar la respuesta |
+| Tutor en el juego | Pistas progresivas sin dar la respuesta. En la v1 son pistas precalculadas al crear el juego; el tutor en vivo es de la v2.0 |
 | Analista | Calcula notas, detecta errores comunes y agrupa alumnos |
 | Agente de refuerzo | Genera el juego de refuerzo por alumno o grupo |
 | Reportero | Construye el Excel y el resumen y los envia por Telegram |
@@ -137,20 +137,20 @@ Detalle de cada agente, sus herramientas y su coordinacion en [docs/ARQUITECTURA
 
 | Capa | Tecnologia |
 |---|---|
-| Lenguaje | TypeScript en todo el proyecto |
-| Bot del profesor | Telegram Bot API con grammY |
-| Voz a texto | Whisper (API) |
-| Agentes y LLM | API de Claude con uso de herramientas (tool use) |
+| Lenguaje | Python 3.12 en el servidor; JavaScript sin framework en el juego del alumno |
+| Servidor y API | FastAPI |
+| Bot del profesor | Telegram Bot API con python-telegram-bot |
+| Voz a texto | Whisper (API) o Amazon Transcribe, a definir |
+| Agentes y LLM | SDK de Anthropic (Claude) con uso de herramientas (tool use) |
 | Juego del alumno | Aplicacion web estatica liviana (HTML, CSS y JS, sin framework pesado) |
-| Servidor | Node.js con Fastify |
-| Base de datos | Supabase (PostgreSQL) |
-| Excel | exceljs |
-| QR | qrcode |
-| Probador | Playwright |
-| Imagenes (formato grafico) | Plantillas SVG propias y un banco de imagenes; generacion con IA solo como extra |
-| Despliegue | Contenedor en Railway o Render; juego estatico en el mismo servidor o en Vercel |
+| Base de datos | PostgreSQL en Amazon RDS |
+| Excel | openpyxl |
+| QR | segno |
+| Probador | Playwright para Python |
+| Imagenes (formato grafico) | Banco reservado de SVG e imagenes para la demo; generacion con IA solo cuando sea necesario |
+| Nube | AWS: App Runner (contenedor del servidor), RDS, S3 y CloudFront (juego estatico, imagenes y reportes), Secrets Manager |
 
-Las elecciones se confirman en la revision del equipo. Ver decisiones abiertas en `docs/ARQUITECTURA.md`.
+Decisiones confirmadas por el equipo: Python y AWS, solo espanol, tutor en vivo en la v2.0. Pendiente: modelo de IA y tope de gasto, Whisper o Transcribe, e integracion con Deska. Ver `docs/ARQUITECTURA.md`.
 
 ## 7. Estructura propuesta del repositorio
 
@@ -160,14 +160,21 @@ tizapp/
   docs/
     CONTEXTO.md
     ARQUITECTURA.md
-  apps/
-    server/          bot de Telegram, API, orquestacion de agentes, reportes
-    player/          juego web del alumno (estatico)
-  packages/
-    agents/          prompts, herramientas y logica de cada agente
-    game-schema/     esquema JSON del juego y validadores compartidos
-    report/          generacion del Excel
+  server/
+    tizapp/
+      api/           rutas FastAPI (juego, sesiones, webhook)
+      bot/           bot de Telegram
+      agents/        prompts, herramientas y logica de cada agente
+      schema/        esquema JSON del juego y validadores (pydantic)
+      report/        calculo de notas y generacion del Excel
+      db/            modelos y migraciones
+    tests/
+    pyproject.toml
+  player/            juego web del alumno (estatico)
+  infra/             definicion de recursos AWS y Dockerfile
+  assets/            banco reservado de SVG e imagenes para la demo
   scripts/           utilidades (datos de demo, pruebas del probador)
+  LICENSE
   .env.example
 ```
 
@@ -179,8 +186,9 @@ Se completara cuando exista el primer codigo. Variables de entorno previstas:
 TELEGRAM_BOT_TOKEN=
 ANTHROPIC_API_KEY=
 OPENAI_API_KEY=            # solo para Whisper, si se usa
-SUPABASE_URL=
-SUPABASE_SERVICE_KEY=
+DATABASE_URL=              # PostgreSQL en RDS
+AWS_REGION=
+S3_BUCKET=
 PUBLIC_BASE_URL=           # URL publica donde se sirve el juego
 ```
 
@@ -226,4 +234,4 @@ Equipo de 2 personas. El reparto de trabajo se define tras el aval de la propues
 
 ## 13. Licencia
 
-Pendiente de definir por el equipo.
+MIT. Ver el archivo `LICENSE`.

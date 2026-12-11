@@ -58,7 +58,7 @@ Decisiones previas sobre la idea B:
 - Version 3D con Meshy o Hyper3D descartada por riesgo (servicios externos, lentitud, celulares de gama baja). Se usa 2D en HTML.
 - Plantillas de mecanica en lugar de generar codigo desde cero.
 - El agente pedagogo valida sus propias preguntas; ademas hay un Validador independiente.
-- El reporte por alumno requiere almacenamiento simple (Supabase o Firebase).
+- El reporte por alumno requiere almacenamiento simple (Supabase o Firebase; el equipo decidio usar PostgreSQL en AWS RDS).
 
 ## 4. Decisiones del equipo sobre el producto
 

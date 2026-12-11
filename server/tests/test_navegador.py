@@ -173,3 +173,95 @@ def test_vista_previa_y_hoja_en_pdf(servidor, navegador):
     assert pdf.status == 200 and pdf.body()[:5] == b"%PDF-"
     assert errores == []
     contexto.close()
+
+
+# --- El agente Probador: juega la vista previa con sus herramientas -------------------------------
+
+def _borrador(nombre="fracciones-granja"):
+    from conftest import ejemplo
+    from tizapp.db import sesion_db
+    from tizapp.servicios import juegos
+
+    with sesion_db() as db:
+        return juegos.registrar_borrador(db, juegos.profesor_local(db), ejemplo(nombre)).token_vista_previa
+
+
+def _probar(token, modelo_falso=None):
+    from tizapp.agents import modelo, probador
+
+    modelo.usar_cliente(modelo_falso)
+    try:
+        resultado, uso = probador.probar(token, edad=9)
+    finally:
+        modelo.usar_cliente(None)
+    if resultado["como"] == "sin navegador":
+        pytest.skip("No hay navegador para Playwright")
+    return resultado, uso
+
+
+def test_el_probador_juega_hasta_el_final_con_sus_herramientas(servidor):
+    import falso
+    from tizapp.almacen import almacen
+
+    vistas, respuestas = [], []
+
+    def jugar(herramientas):
+        vistas.append(herramientas["mirar"].call({}))
+        falso.jugar_bien(herramientas, vistas=respuestas)
+
+    token = _borrador()
+    modelo_falso = falso.Modelo(juega=jugar)
+    resultado, uso = _probar(token, modelo_falso)
+
+    assert resultado == {"ok": True, "fallos": [], "como": "agente",
+                         "capturas": [f"capturas/{token}/pregunta.png", f"capturas/{token}/final.png"]}
+    assert almacen().leer(resultado["capturas"][0])[:4] == b"\x89PNG"
+    assert uso.entrada == 900
+    llamada = modelo_falso.de("Probador")[0]
+    assert [h.name for h in llamada["tools"]] == ["mirar", "tocar", "responder", "escribir", "informar"]
+    assert llamada["max_iterations"] == 40 and "tool_choice" not in llamada and "temperature" not in llamada
+    # responder devuelve lo que el juego marcó y deja la partida en la pantalla siguiente
+    assert len(respuestas) == 9 and all(r["elegiste"] and r["el_juego_marca_como_correcta"] and r["mensaje_del_juego"] for r in respuestas)
+    assert any(r["elegiste"] != r["el_juego_marca_como_correcta"] for r in respuestas)
+    assert '"pantalla": "bienvenida"' in vistas[0] and "Probar el juego" in vistas[0]
+
+
+def test_el_probador_ve_el_dibujo_y_la_respuesta_que_marca_el_juego(servidor):
+    import json
+    import falso
+
+    pantallas = []
+
+    def jugar(herramientas):
+        estado = json.loads(herramientas["mirar"].call({}))
+        for texto in ("Probar el juego", "Vamos"):
+            if texto in estado["botones"]:
+                estado = json.loads(herramientas["tocar"].call({"texto": texto}))
+        pantallas.append(estado)
+        opciones = [b for b in estado["botones"] if b not in ("Escuchar", "Dame una pista")]
+        pantallas.append(json.loads(herramientas["tocar"].call({"texto": opciones[-1]})))
+        pantallas.append(json.loads(herramientas["tocar"].call({"texto": "no existe"})))
+        herramientas["informar"].call({"se_puede_jugar": True, "observaciones": ["Pregunta 1: el dibujo no corresponde al enunciado."]})
+
+    resultado, _ = _probar(_borrador(), falso.Modelo(juega=jugar))
+
+    pregunta, respondida, error = pantallas
+    assert pregunta["pantalla"] == "pregunta" and "pregunta 1 de 9" in pregunta["texto"].lower()
+    assert "partes" in pregunta["dibujo"]                                # la figura llega descrita, no como imagen
+    assert respondida["elegiste"] and respondida["el_juego_marca_como_correcta"] and "Siguiente" in respondida["botones"]
+    assert "No hay un botón activo" in error["error"]
+    assert resultado["ok"] is False and resultado["fallos"] == ["Pregunta 1: el dibujo no corresponde al enunciado."]
+
+    from tizapp.agents import probador
+    assert probador.preguntas_objetadas(resultado["fallos"] + ["El botón tarda"]) == [
+        {"numero": 1, "problema": "Quien probó el juego reporta: el dibujo no corresponde al enunciado."}]
+
+
+def test_sin_modelo_o_si_el_agente_no_informa_queda_el_recorrido_fijo(servidor):
+    import falso
+
+    resultado, _ = _probar(_borrador("refuerzo-comparar"))                # sin modelo
+    assert resultado["ok"] and resultado["como"] == "recorrido fijo" and len(resultado["capturas"]) == 2
+
+    resultado, _ = _probar(_borrador(), falso.Modelo(juega=lambda herramientas: None))      # el agente se fue sin informar
+    assert resultado["ok"] and resultado["como"] == "recorrido fijo"

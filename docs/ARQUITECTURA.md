@@ -505,7 +505,10 @@ erDiagram
 | `POST /api/sesion/{codigo}/respuesta` | Alumno | Guarda una respuesta y devuelve acierto y retroalimentación si la categoría lo permite |
 | `POST /api/sesion/{codigo}/lote` | Alumno | Recibe las respuestas guardadas en el teléfono y marca el intento como completo |
 | `GET /vista/{token}` | Profesor y Probador | Vista previa; no registra resultados |
-| `GET /hoja/{codigo}.pdf` | Profesor | Hoja imprimible |
+| `GET /api/vista/{token}/juego` y `POST /api/vista/{token}/respuesta` | Vista previa | El juego y la corrección de cada respuesta, sin guardar nada |
+| `GET /hoja/{codigo}` y `GET /hoja/{codigo}.pdf` | Profesor | Hoja imprimible: la página y su PDF |
+| `GET /qr/{codigo}.png` | Profesor | Código QR con el enlace del juego |
+| `GET /` | Alumno | Página para escribir el código a mano |
 | `GET /api/tablero/{token}` | Bot y panel de Deska | Avance de la sesión: quién terminó y cuánto falta. Solo lectura |
 | `GET /healthz` | Lambda Web Adapter | Comprobación de arranque |
 

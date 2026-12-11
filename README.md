@@ -122,36 +122,55 @@ Detalle, flujos y modelo de datos: [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
 ## Qué funciona hoy
 
-El contrato del juego y sus ejemplos se pueden verificar ya:
+Corre de punta a punta, sin Telegram y sin gastar en el modelo, todo lo que pasa **después** de que existe un juego: publicarlo, jugarlo, calificarlo y entregar el reporte.
+
+| Parte | Estado |
+|---|---|
+| Contrato del juego (`contrato/`) y sus dos ejemplos | Funciona, con verificador |
+| Juego del alumno (`player/`): celular, pantalla del salón por equipos, refuerzo con pistas, lectura en voz alta, sin conexión a mitad de partida | Funciona, probado en navegador |
+| API de la sesión: el servidor corrige y el navegador nunca recibe las respuestas | Funciona |
+| Notas, análisis por subtema, grupos de refuerzo y Excel de cinco hojas | Funciona |
+| Cierre por tiempo, por orden del profesor o cuando terminan todos | Funciona |
+| Código QR y hoja imprimible en PDF | Funciona |
+| Tablero en vivo y panel de Deska (`deska/tablero-del-profe`) | Funciona en navegador; falta cargarlo en Deska |
+| Imagen de contenedor para AWS (`Dockerfile`) | Construye y responde en local; falta desplegar |
+| Bot de Telegram y los siete agentes que crean el juego | Por construir |
+
+Para verlo, tres comandos después de instalar (abajo):
+
+```bash
+python -m tizapp.dev publicar contrato/ejemplos/fracciones-granja.game.json
+python -m tizapp.dev simular CODIGO      # cuatro alumnos de prueba responden
+python -m tizapp.dev cerrar CODIGO       # notas, resumen y Excel en datos/reportes/
+```
+
+`publicar` imprime el enlace del juego, el de la vista previa, la hoja para imprimir, el código QR y el enlace del tablero. Con `--salon` el mismo juego se juega por equipos en una sola pantalla.
+
+## Cómo correrlo en local
+
+Hace falta Python 3.12 o posterior.
 
 ```bash
 git clone https://github.com/CristianM17/tizapp.git
 cd tizapp
-pip install jsonschema
-python contrato/verificar.py
+pip install -e "server[dev,navegador]"
+playwright install chromium            # para la hoja en PDF y las pruebas en navegador
+python -m tizapp                       # juego y API en http://localhost:8080
 ```
 
-Salida esperada:
+En otra terminal, `python -m tizapp.dev publicar contrato/ejemplos/fracciones-granja.game.json` y abrir el enlace que imprime.
 
-```
-OK     fracciones-granja.game.json: 3 niveles, 9 preguntas
-OK     refuerzo-comparar.game.json: 1 niveles, 3 preguntas
-```
+En local todo corre en un solo proceso: SQLite en vez de RDS, la carpeta `datos/` en vez de S3 y un hilo en vez de la cola. No pide ninguna clave. Para jugar desde un celular hace falta un túnel (`cloudflared` o `ngrok`) y poner esa dirección en `PUBLIC_BASE_URL`; el archivo `.env.example` lista las variables.
 
-`contrato/` define el `game.json` que producen los agentes y dibuja el juego. Es el acuerdo que permite construir las dos mitades en paralelo. Más en [contrato/README.md](contrato/README.md).
-
-## Cómo correrlo en local
-
-Esta sección describe el arranque previsto y se confirma cuando entre el servidor.
+Pruebas:
 
 ```bash
-cp .env.example .env          # completar el token del bot y la clave de la API de Claude
-pip install -e "server[dev]"
-playwright install chromium
-python -m tizapp              # bot en modo sondeo, API y juego en http://localhost:8080
+cd server
+python -m pytest                       # 27 pruebas; 4 abren un navegador de verdad
+python ../contrato/verificar.py        # los juegos de ejemplo cumplen el contrato
 ```
 
-En local todo corre en un solo proceso: SQLite en vez de RDS, una carpeta en vez de S3 y una tarea en segundo plano en vez de la cola. Para probar el juego en un celular hace falta un túnel (`cloudflared` o `ngrok`) y poner esa dirección en `PUBLIC_BASE_URL`.
+Las pruebas de navegador juegan una partida completa en un celular simulado, cortan la conexión a la mitad, recorren el modo salón y generan el PDF. Si no hay navegador instalado, se saltan solas.
 
 ## Estructura del repositorio
 
@@ -169,9 +188,10 @@ tizapp/
     DESPUES_DEL_EVENTO.md
     diagramas/       los diagramas de la arquitectura como imágenes
   infra/             plantilla de CloudFormation
-  server/            (por construir) API, bot, agentes y reportes
-  player/            (por construir) juego del alumno
-  deska/             (por construir) panel de Deska
+  server/            API, juego servido, notas, Excel y tablero; pruebas en server/tests
+  player/            juego del alumno y hoja imprimible, sin framework
+  deska/             panel «Tablero del profe»
+  Dockerfile         una imagen para las dos funciones de Lambda
   .env.example
   LICENSE
 ```

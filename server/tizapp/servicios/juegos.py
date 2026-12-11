@@ -111,3 +111,10 @@ def publicar(db: Session, juego: Juego, minutos: int | None = None, esperados: i
 def descartar(db: Session, juego: Juego) -> None:
     if juego.estado == "en_revision":
         juego.estado = "descartado"
+
+
+def anotar_prueba(juego: Juego, probador: dict) -> None:
+    """Deja en el game.json lo que encontró el Probador."""
+    completo, _, _ = cargar(juego)
+    completo["validacion"]["probador"] = {"ok": probador["ok"], "fallos": probador["fallos"], "capturas": probador.get("capturas", [])}
+    _guardar(juego.ruta, completo)

@@ -1,11 +1,11 @@
 """Lo que usa el profesor fuera del chat: tablero en vivo, código QR y hoja imprimible."""
 import io
-import os
 
 import segno
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 
+from tizapp import navegador as navegador_mod
 from tizapp.almacen import almacen
 from tizapp.config import config
 from tizapp.db import dep_db
@@ -46,35 +46,17 @@ def qr(codigo: str, db: Session = Depends(dep_db)):
     return Response(qr_png(sesion.codigo), media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
 
 
-def _argumentos_del_navegador() -> list[str]:
-    """Chromium no puede usar su caja de arena dentro de un contenedor ni en Lambda."""
-    como_root = hasattr(os, "geteuid") and os.geteuid() == 0
-    if config().es_local and not como_root:
-        return []
-    argumentos = ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]
-    return argumentos if config().es_local else argumentos + ["--single-process"]
-
-
 def _pdf(url: str) -> bytes:
     """Imprime la hoja con el mismo navegador que usa el Probador."""
     try:
-        from playwright.sync_api import sync_playwright
-    except ImportError as e:
-        raise HTTPException(501, "Para el PDF hace falta Playwright. La hoja se puede imprimir desde el navegador.") from e
-    argumentos = _argumentos_del_navegador()
-    with sync_playwright() as p:
-        try:
-            navegador = p.chromium.launch(args=argumentos)
-        except Exception:
-            navegador = p.chromium.launch(channel="chrome", args=argumentos)
-        try:
+        with navegador_mod.abrir() as navegador:
             pagina = navegador.new_page()
             pagina.goto(url, wait_until="networkidle")
             pagina.wait_for_function("window.hojaLista === true", timeout=15000)
             return pagina.pdf(format="Letter", print_background=True,
                               margin={"top": "14mm", "bottom": "14mm", "left": "14mm", "right": "14mm"})
-        finally:
-            navegador.close()
+    except navegador_mod.SinNavegador as e:
+        raise HTTPException(501, "No hay navegador para armar el PDF. La hoja se puede imprimir desde su página.") from e
 
 
 @router.get("/hoja/{codigo}.pdf")

@@ -110,8 +110,9 @@ class Modelo:
         for p in preguntas:
             niveles.setdefault(p["subtema"], []).append(p["numero"])
         return {"titulo": "Fracciones en la granja", "mascota": "oveja", "escenario": "granja", "paleta": "calida",
-                "niveles": [{"titulo": s.capitalize(), "explicacion": "Una fracción es una parte de algo.", "numeros": n}
-                            for s, n in niveles.items()]}
+                "niveles": [{"titulo": s.capitalize(), "explicacion": "Una fracción es una parte de algo.", "numeros": n,
+                             "minijuego": ("atrapar", "globos")[i % 2]}
+                            for i, (s, n) in enumerate(niveles.items())]}
 
     def _analisis(self, texto):
         material = json.loads(texto)
@@ -137,11 +138,11 @@ def jugar_bien(herramientas, observaciones=(), vistas=None):
         if "final" in estado["pantalla"]:
             break
         activos = [b for b in estado["botones"] if not b.startswith("(inactivo)")]
-        control = next((b for b in activos if b in ("Probar el juego", "Empezar", "Vamos")), None)
+        control = next((b for b in activos if b in ("Probar el juego", "Empezar", "Vamos", "A jugar")), None)
         if control:
             estado = json.loads(herramientas["tocar"].call({"texto": control}))
         else:
-            opciones = [b for b in activos if b not in ("Escuchar", "Dame una pista")]
+            opciones = estado.get("opciones")
             assert "pregunta" in estado["pantalla"] and opciones, estado
             paso = json.loads(herramientas["responder"].call({"opcion": opciones[0]}))
             assert "error" not in paso, paso

@@ -86,6 +86,7 @@ class NivelArmado(BaseModel):
     titulo: str
     explicacion: str                     # dos frases que preparan el nivel; se muestran en refuerzo
     numeros: list[int]                   # preguntas del nivel, por su número, en el orden en que se juegan
+    minijuego: Literal["botones", "atrapar", "globos"]   # cómo se responde en ese nivel
 
 
 class Armado(BaseModel):

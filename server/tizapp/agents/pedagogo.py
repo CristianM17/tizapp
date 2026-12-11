@@ -16,6 +16,10 @@ Cómo se ve una buena pregunta aquí:
 el diagnóstico. Ninguna opción es correcta "a medias".
 - La posición de la respuesta correcta varía de una pregunta a otra.
 - Va de lo más sencillo a lo más exigente dentro de cada subtema.
+- Las opciones son cortas siempre que la respuesta lo permita: un número, una fracción, una o dos palabras \
+(hasta unos 12 caracteres), sin repetir palabras del enunciado. En el juego las opciones cortas se vuelven \
+piezas que el niño atrapa mientras caen o globos que revienta; una opción larga obliga a mostrar una lista. \
+Si la idea que se mide necesita una frase como opción, escribe la frase: que la pregunta mida bien va primero.
 
 Formato que el juego admite:
 - tipo "opcion_multiple" con 3 o 4 opciones, o "verdadero_falso" con las opciones "Verdadero" y "Falso" en ese orden.

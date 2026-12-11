@@ -1,4 +1,4 @@
-"""Constructor: organiza las preguntas en niveles, elige el tema visual y arma el game.json.
+"""Constructor: organiza las preguntas en niveles, elige cómo se juega cada uno y arma el game.json.
 
 El modelo decide lo que es criterio (cómo agrupar, qué mascota). El ensamblado y la comprobación
 contra el contrato son código: un juego que no cumple el contrato no sale de aquí.
@@ -11,7 +11,8 @@ from tizapp.agents import modelo
 from tizapp.agents.esquemas import Armado
 
 SISTEMA = """Eres el Constructor de Tizapp. Recibes las preguntas ya validadas de un juego escolar y decides \
-cómo se juega: en qué niveles se agrupan y con qué ambiente visual.
+cómo se juega: en qué niveles se agrupan, con qué minijuego se responde cada nivel y con qué ambiente visual. \
+El niño tiene que sentir que está jugando, no llenando un cuestionario.
 
 - niveles: entre 1 y 4, cada uno con 2 a 5 preguntas (un juego de 3 preguntas puede ir en un solo nivel). \
 Agrupa por subtema y ordena de lo más fácil a lo más difícil, para que el niño gane confianza al empezar. \
@@ -19,6 +20,13 @@ Agrupa por subtema y ordena de lo más fácil a lo más difícil, para que el ni
 - titulo de cada nivel: corto y que un niño entienda ("¿Cuál es mayor?"), no el nombre técnico del subtema.
 - explicacion de cada nivel: dos frases sencillas que recuerdan la idea antes de empezar. Se muestra en los \
 juegos de refuerzo; no debe contener la respuesta de ninguna pregunta.
+- minijuego de cada nivel: cómo responde el niño. "atrapar": las opciones caen del cielo y el niño mueve la \
+mascota para recibir la correcta y esquivar las demás. "globos": las opciones suben en globos y el niño toca el \
+que lleva la correcta. "botones": una lista para tocar, sin movimiento. Prefiere atrapar o globos siempre que \
+las opciones del nivel sean cortas (un número, una fracción, una o dos palabras, Verdadero y Falso) y alterna \
+entre los dos de un nivel al siguiente para que cada nivel se sienta distinto. Deja "botones" para los niveles \
+cuyas opciones son frases, o donde hay que leer con calma para decidir. No hace falta contar letras: si una \
+opción no cabe en la pieza, esa pregunta se responde con botones.
 - titulo del juego: hasta 60 caracteres, atractivo para la edad.
 - mascota, escenario y paleta: los que mejor acompañen el tema y la edad. Si las preguntas hablan de un lugar \
 (una granja, el mar), que el escenario coincida. "noche" es una paleta oscura: úsala solo si el tema lo pide \
@@ -113,23 +121,39 @@ def _niveles(armado: dict, total: int) -> list[dict]:
     for nivel in armado["niveles"]:
         numeros = [n for n in nivel["numeros"] if 1 <= n <= total and not (n in vistos or vistos.add(n))]
         for i in range(0, len(numeros), 8):                      # el contrato admite hasta 8 por nivel
-            niveles.append({"titulo": nivel["titulo"], "explicacion": nivel["explicacion"], "numeros": numeros[i:i + 8]})
+            niveles.append({"titulo": nivel["titulo"], "explicacion": nivel["explicacion"], "numeros": numeros[i:i + 8],
+                            "minijuego": nivel.get("minijuego", "botones")})
     faltan = [n for n in range(1, total + 1) if n not in vistos]
     if faltan and niveles and len(niveles[-1]["numeros"]) + len(faltan) <= 8:
         niveles[-1]["numeros"] += faltan
     else:
         for i in range(0, len(faltan), 8):
-            niveles.append({"titulo": "Reto final", "explicacion": "", "numeros": faltan[i:i + 8]})
+            niveles.append({"titulo": "Reto final", "explicacion": "", "numeros": faltan[i:i + 8], "minijuego": "botones"})
     return [n for n in niveles if n["numeros"]]
 
 
+def _minijuego(pedido: str, preguntas: list[dict]) -> str:
+    """El minijuego del nivel si sirve para sus preguntas; si no, el otro; si ninguno, botones.
+
+    Sirve cuando al menos la mitad de las preguntas del nivel caben en sus piezas: las que no caben
+    las muestra el juego con botones, pero un nivel casi todo de botones no es un minijuego.
+    """
+    if pedido not in contrato.LIMITE_MINIJUEGO:
+        return "botones"
+    for nombre in (pedido, *(n for n in contrato.LIMITE_MINIJUEGO if n != pedido)):
+        if 2 * sum(contrato.cabe_en_minijuego(nombre, p) for p in preguntas) >= len(preguntas):
+            return nombre
+    return "botones"
+
+
 def armado_simple(propuesta: dict) -> dict:
-    """Sin modelo: un nivel por subtema, en el orden en que se escribieron."""
+    """Sin modelo: un nivel por subtema, en el orden en que se escribieron, alternando los minijuegos."""
     niveles = []
     for subtema in _subtemas(propuesta):
         numeros = [n for n, p in enumerate(propuesta["preguntas"], 1) if p["subtema"].casefold() == subtema.casefold()]
         if numeros:
-            niveles.append({"titulo": subtema[:1].upper() + subtema[1:], "explicacion": "", "numeros": numeros})
+            niveles.append({"titulo": subtema[:1].upper() + subtema[1:], "explicacion": "", "numeros": numeros,
+                            "minijuego": ("atrapar", "globos")[len(niveles) % 2]})
     return {"titulo": propuesta["titulo"], "mascota": "zorro", "escenario": "selva", "paleta": "fresca", "niveles": niveles}
 
 
@@ -155,10 +179,12 @@ def ensamblar(pedido: dict, propuesta: dict, armado: dict, origen: dict, dudosas
     dudosas = [en_juego[n] for n in dudosas if n in en_juego]
     niveles = []
     for i, nivel in enumerate(armados, 1):
-        fila = {"id": f"n{i}", "titulo": (nivel["titulo"].strip() if len(nivel["titulo"].strip()) >= 2 else f"Nivel {i}")[:60],
-                "preguntas": [preguntas[n] for n in nivel["numeros"]]}
+        suyas = [preguntas[n] for n in nivel["numeros"]]
+        fila = {"id": f"n{i}", "titulo": (nivel["titulo"].strip() if len(nivel["titulo"].strip()) >= 2 else f"Nivel {i}")[:60]}
         if nivel["explicacion"].strip():
             fila["explicacion"] = nivel["explicacion"].strip()[:300]
+        fila["minijuego"] = _minijuego(nivel["minijuego"], suyas)
+        fila["preguntas"] = suyas
         niveles.append(fila)
     refuerzo = pedido["categoria"] == "refuerzo"
     juego = {

@@ -106,6 +106,10 @@
           "type": "string",
           "maxLength": 300
         },
+        "minijuego": {
+          "description": "Cómo se responden las preguntas del nivel. botones: una lista para tocar. atrapar: las opciones caen y el niño mueve la mascota para recibir la correcta. globos: las opciones suben en globos y el niño toca el correcto. Si falta, es botones. La respuesta que se envía es la misma en los tres. El juego pasa a botones si alguna opción de la pregunta no cabe en la pieza (más de 16 caracteres en atrapar, más de 12 en globos) o si el dispositivo pide menos movimiento.",
+          "enum": ["botones", "atrapar", "globos"]
+        },
         "preguntas": {
           "type": "array",
           "minItems": 1,

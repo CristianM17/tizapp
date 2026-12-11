@@ -259,14 +259,14 @@ El juego de refuerzo pasa por el mismo camino que cualquier juego: Pedagogo, Val
 | Orquestador | El mensaje del profesor: texto, transcripción o foto | Qué tema, edad, categoría, modo y duración pidió; si falta algo imprescindible, pregunta | Solicitud normalizada |
 | Pedagogo | La solicitud, o los errores de un grupo si es refuerzo | Objetivos, preguntas, opciones, pistas e ilustraciones adecuadas a la edad | Preguntas con respuesta |
 | Validador | Las preguntas sin la respuesta marcada | Resuelve cada una por su cuenta; compara; marca las ambiguas o mal planteadas | Coincidencias y dudas |
-| Constructor | Preguntas validadas | Reparte en niveles, elige mascota y escenario, arma el `game.json`, lo valida contra el contrato y publica el borrador | Juego en borrador |
+| Constructor | Preguntas validadas | Reparte en niveles, elige el minijuego de cada nivel (atrapar, globos o botones), la mascota y el escenario, arma el `game.json`, lo valida contra el contrato y publica el borrador | Juego en borrador |
 | Probador | El enlace de vista previa | Abre un navegador, juega el juego completo intentando ganar y perder, toma capturas | Informe de fallos |
 | Analista | Las respuestas de la sesión y las notas ya calculadas | Detecta patrones de error, agrupa alumnos, redacta la recomendación para cada uno y el resumen | Análisis y texto del reporte |
 | Refuerzo | El análisis | Define un objetivo de refuerzo por grupo y lanza de nuevo el flujo de creación | Borradores de refuerzo |
 
 Dos tareas son código y no agentes, a propósito: el cálculo de notas y la construcción del Excel. Un número que el profesor va a pasar a su planilla no puede depender de un modelo.
 
-Frente a la propuesta inicial, el Diseñador y el Artista se integran en el Constructor (hay una mecánica y las ilustraciones se describen con datos), el Reportero pasa a ser una herramienta del Analista y el Tutor en vivo sigue para después: las pistas van precalculadas en el JSON.
+Frente a la propuesta inicial, el Diseñador y el Artista se integran en el Constructor (los minijuegos son plantillas ya hechas que él elige por nivel, y las ilustraciones se describen con datos), el Reportero pasa a ser una herramienta del Analista y el Tutor en vivo sigue para después: las pistas van precalculadas en el JSON.
 
 ### 5.2 Coordinación
 
@@ -360,6 +360,7 @@ Comportamiento por categoría:
 Página estática (HTML, CSS y JavaScript sin framework) que la función web sirve en `/g/{codigo}`. Carga el JSON público y lo dibuja.
 
 - **Mecánica.** Aventura por niveles: la mascota avanza por un camino del escenario; cada respuesta la mueve; el último nivel es el reto final.
+- **Minijuegos.** Cada nivel declara cómo se responde (`minijuego`): `atrapar` (las opciones caen y el niño mueve la mascota para recibir la correcta), `globos` (suben flotando y se toca el correcto) o `botones`. Son plantillas en `player/minijuegos.js`; el Constructor elige cuál y el código comprueba que las opciones quepan. Las opciones siguen siendo botones del documento, solo que se mueven: por eso el teclado, un lector de pantalla y el Probador las eligen igual, y lo que viaja al servidor es el mismo número de opción. En una evaluación lo atrapado se confirma antes de darlo por respondido, y nada se atrapa hasta que el niño mueve la mascota.
 - **Ilustraciones con datos.** El agente no adjunta imágenes: describe el dibujo (`fraccion`, `conjunto`, `recta`) y el juego lo pinta en SVG. Así la ilustración siempre coincide con la pregunta y no hay archivos que descargar. Mascotas y escenarios sí son un banco pequeño de SVG en `player/assets`.
 - **Lectura en voz alta.** Con la voz del propio navegador (`speechSynthesis`); no cuesta ni viaja al servidor.
 - **Mala conexión.** Las respuestas se guardan en el teléfono y se envían cuando vuelve la red.

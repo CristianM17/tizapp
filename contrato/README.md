@@ -38,6 +38,7 @@ Esa separación es la que garantiza que un alumno no encuentre las respuestas mi
 |---|---|
 | `meta` | Título, tema y subtemas, edad, categoría, formato, mecánica, modo (`individual` o `salon`), escala de notas y de dónde vino el pedido (voz, texto o foto; si es refuerzo, de qué sesión y para qué grupo) |
 | `tema_visual` | Mascota, escenario y paleta, elegidos de listas cerradas |
+| `niveles[].minijuego` | Cómo se responden las preguntas del nivel: `botones` (la lista de siempre; es lo que vale si el campo falta), `atrapar` (las opciones caen y el niño mueve la mascota para recibir la correcta) o `globos` (las opciones suben en globos y se toca el correcto). La respuesta que se envía es la misma en los tres. Una pregunta con una opción de más de 16 caracteres (12 en `globos`) se responde con botones aunque su nivel sea un minijuego |
 | `niveles[].preguntas[]` | Enunciado, ilustración opcional, tipo, opciones, respuesta correcta, peso, hasta tres pistas y retroalimentación |
 | `validacion` | Qué encontró el Validador, qué encontró el Probador y si el profesor aprobó |
 

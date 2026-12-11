@@ -329,3 +329,40 @@ def test_las_preguntas_se_numeran_en_el_orden_en_que_se_juegan(entorno):
     assert jugadas == [(f"p{i}", enunciados[viejo - 1]) for i, viejo in enumerate([4, 5, 6, 1, 2, 3], 1)]
     assert juego["validacion"]["validador"] == {"total": 6, "coinciden": 4, "dudosas": ["p1", "p5"]}
     assert constructor.orden_de_juego(propuesta, armado) == [4, 5, 6, 1, 2, 3]
+
+
+def test_el_constructor_elige_el_minijuego_y_el_codigo_cuida_que_quepa(entorno):
+    from tizapp import contrato
+    from tizapp.agents import constructor
+
+    preguntas = [falso.pregunta(e) for e in falso.VERDAD]
+    propuesta = {"titulo": "Fracciones", "tema": "fracciones", "subtemas": falso.SUBTEMAS, "preguntas": preguntas}
+    origen = {"tipo": "texto", "refuerzo_de": None}
+
+    def armar(niveles):
+        armado = {"titulo": "Fracciones", "mascota": "zorro", "escenario": "selva", "paleta": "fresca", "niveles": niveles}
+        juego = constructor.ensamblar(falso.pedido(), propuesta, armado, origen, dudosas=[])
+        assert contrato.validar(juego) == []
+        return [n["minijuego"] for n in juego["niveles"]]
+
+    nivel = lambda numeros, minijuego: {"titulo": "Nivel", "explicacion": "", "numeros": numeros, "minijuego": minijuego}
+    assert armar([nivel([1, 2, 3], "atrapar"), nivel([4, 5, 6], "globos")]) == ["atrapar", "globos"]
+    assert armar([nivel([1, 2, 3, 4, 5, 6], "botones")]) == ["botones"]                 # el Constructor pidió calma: se respeta
+
+    # Opciones de 14 letras no caben en un globo pero sí en la pieza que cae: el nivel pasa a atrapar.
+    preguntas[0]["opciones"] = ["Un cuarto justo", "La mitad", "Un tercio", "Cuatro"][:4]
+    preguntas[1]["opciones"] = ["Tres de ocho ya", "Ocho", "Tres", "Cinco"]
+    assert max(len(o) for o in preguntas[0]["opciones"]) == 15
+    assert armar([nivel([1, 2, 3], "globos"), nivel([4, 5, 6], "globos")]) == ["atrapar", "globos"]
+
+    # Frases completas no caben en ninguna pieza: el nivel se responde con botones.
+    for p in preguntas[:3]:
+        if p["tipo"] == "opcion_multiple":
+            p["opciones"] = [f"{o} de la pizza entera" for o in p["opciones"]]
+    preguntas[2]["tipo"], preguntas[2]["opciones"] = "opcion_multiple", ["Es verdadero porque sí", "Es falso porque no"]
+    assert armar([nivel([1, 2, 3], "atrapar"), nivel([4, 5, 6], "atrapar")]) == ["botones", "atrapar"]
+
+    # Sin modelo, el armado simple alterna los minijuegos.
+    propuesta["preguntas"] = [falso.pregunta(e) for e in falso.VERDAD]
+    juego = constructor.ensamblar(falso.pedido(), propuesta, constructor.armado_simple(propuesta), origen, dudosas=[])
+    assert [n["minijuego"] for n in juego["niveles"]] == ["atrapar", "globos"]

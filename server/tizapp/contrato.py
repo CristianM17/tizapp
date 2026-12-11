@@ -10,6 +10,9 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
+# Largo máximo de una opción para que quepa en la pieza que se mueve. El juego (player/minijuegos.js)
+# usa los mismos números: una pregunta que no cabe se responde con botones.
+LIMITE_MINIJUEGO = {"atrapar": 16, "globos": 12}
 SOLO_SERVIDOR = ("correcta", "peso", "retroalimentacion_acierto", "retroalimentacion_error")
 
 
@@ -58,6 +61,10 @@ def reglas_cruzadas(juego: dict) -> list[str]:
     if not dudosas <= vistos:
         errores.append("validacion.validador.dudosas: nombra preguntas que no existen")
     return errores
+
+
+def cabe_en_minijuego(nombre: str, pregunta: dict) -> bool:
+    return nombre in LIMITE_MINIJUEGO and all(len(o) <= LIMITE_MINIJUEGO[nombre] for o in pregunta["opciones"])
 
 
 def validar(juego: dict) -> list[str]:

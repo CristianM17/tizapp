@@ -27,7 +27,7 @@ Dos minutos como máximo. Pantalla del celular de la profesora a la izquierda y 
 | 0:12 – 0:22 | Telegram. Marta graba el audio y lo envía | "Con Tizapp solo lo dice." |
 | 0:22 – 0:45 | La bitácora se llena en el chat: Orquestador, Pedagogo, Validador ("la pregunta 7 tenía dos respuestas válidas; la reescribí"), Constructor, Probador con sus capturas | "Un equipo de agentes hace el trabajo: uno escribe las preguntas, otro las resuelve sin ver las respuestas para atrapar errores, otro arma el juego y otro lo juega completo antes de mostrárselo." |
 | 0:45 – 0:55 | Vista previa. Marta toca "Aprobar". Llegan el enlace, el QR y la hoja imprimible | "Nada se publica sin que ella lo apruebe." |
-| 0:55 – 1:15 | Tres celulares jugando. Corte al modo salón en un televisor. En el chat de Marta, el tablero: "2 de 3 terminaron" | "Los niños entran con un código, sin cuenta. Si no hay celulares, juegan por equipos en una sola pantalla, o en papel." |
+| 0:55 – 1:15 | Tres celulares jugando: Sofía mueve la oveja y atrapa "1/4" mientras caen las demás; Mateo revienta un globo; confeti y estrellas. Corte al modo salón en un televisor. En el chat de Marta, el tablero: "2 de 3 terminaron" | "Los niños entran con un código, sin cuenta, y juegan de verdad: atrapan la respuesta, revientan el globo. Si no hay celulares, juegan por equipos en una sola pantalla, o en papel." |
 | 1:15 – 1:35 | Marta toca "Cerrar". Llega el Excel. Se abre: hoja de notas y hoja de recomendaciones | "Al cerrar, Marta recibe las notas listas para su planilla y qué le cuesta a cada niño." |
 | 1:35 – 1:50 | Mensaje del agente: "Sofía y Mateo comparan mirando solo el número de abajo. Les preparé un refuerzo". Marta aprueba. Sofía juega el refuerzo, con pistas | "Y lo que ninguna otra herramienta hace: un agente convierte los errores de cada grupo en un juego nuevo, hecho para ellos." |
 | 1:50 – 2:00 | El panel "Tablero del profe" dentro de Deska. Nombre y repositorio | "Tizapp. El profe lo pide con su voz; los agentes hacen el resto." |
@@ -56,7 +56,7 @@ Siete agentes con rol propio. El Pedagogo escribe; el Validador resuelve a ciega
 <!-- /texto -->
 
 <!-- texto:distinto max=400 -->
-No termina en el quiz. Cierra el circuito completo: crear, aplicar, entender a cada niño y reforzar con un juego hecho a partir de sus errores reales. Los agentes se revisan entre sí antes de mostrarle algo al profesor. Y funciona donde otras no llegan: por audio, sin cuentas, en una sola pantalla o en papel.
+No termina en el quiz, ni se juega como un quiz: el niño atrapa la respuesta con su mascota. Cierra el circuito completo: crear, aplicar, entender a cada niño y reforzar con un juego hecho a partir de sus errores reales. Los agentes se revisan entre sí antes de mostrarle algo al profesor. Y funciona donde otras no llegan: por audio, sin cuentas, en una sola pantalla o en papel.
 <!-- /texto -->
 
 <!-- texto:falta max=400 -->

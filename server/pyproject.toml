@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tizapp"
+version = "0.1.0"
+description = "El juego de tu clase: servidor, juego del alumno y reportes."
+requires-python = ">=3.12"
+license = { text = "MIT" }
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "sqlalchemy>=2.0",
+    "jsonschema>=4.20",
+    "openpyxl>=3.1",
+    "segno>=1.6",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+# Probador y hoja imprimible en PDF
+navegador = ["playwright>=1.48"]
+# Despliegue en AWS
+aws = ["boto3>=1.35", "psycopg[binary]>=3.2"]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+include = ["tizapp*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -28,7 +28,7 @@ Comprueba cada `*.game.json` contra el esquema, aplica las reglas que un esquema
 |---|---|---|
 | `*.game.json` | El juego completo, con respuestas y validación | Agentes y servidor |
 | `*.public.json` | Lo mismo sin `correcta`, `peso`, retroalimentaciones ni `validacion`. En evaluación, además, sin pistas | El navegador del alumno |
-| `*.key.json` | Por cada pregunta: respuesta correcta, peso, subtema y retroalimentaciones | Solo el servidor |
+| `*.key.json` | Por cada pregunta: respuesta correcta, peso y retroalimentaciones | Solo el servidor |
 
 Esa separación es la que garantiza que un alumno no encuentre las respuestas mirando el código de la página.
 

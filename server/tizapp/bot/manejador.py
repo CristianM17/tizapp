@@ -31,6 +31,11 @@ def _tope_diario() -> int:
     return int(os.environ.get("TIZAPP_TOPE_DIARIO", "15"))
 
 
+def _tope_global() -> int:
+    """Juegos por día entre todos los profesores: el bot es público y cada juego le cuesta al equipo."""
+    return int(os.environ.get("TIZAPP_TOPE_GLOBAL", "80"))
+
+
 def procesar(actualizacion: dict) -> None:
     """Una actualización de Telegram (mensaje o botón). Atiende cada una una sola vez."""
     update_id = actualizacion.get("update_id")
@@ -109,7 +114,8 @@ def _mensaje(m: dict) -> None:
         # 3. Un pedido nuevo
         hoy = ahora().replace(hour=0, minute=0, second=0, microsecond=0)
         usados = db.scalar(select(func.count(Solicitud.id)).where(Solicitud.profesor_id == profesor.id, Solicitud.creada_en >= hoy))
-        if usados >= _tope_diario():
+        de_todos = db.scalar(select(func.count(Solicitud.id)).where(Solicitud.creada_en >= hoy))
+        if usados >= _tope_diario() or de_todos >= _tope_global():
             n.mensaje(chat, textos.TOPE)
             return
         if pendiente is not None:
@@ -253,6 +259,8 @@ def _sobre_juego(c: dict, chat: int, quien: dict, accion: str, juego_id: int) ->
                                  f"{config().url_publica}/hoja/{sesion.codigo}", pedido.get("minutos"), juego.modo == "salon")
         n.foto(chat, qr_png(sesion.codigo), texto)
         sesion.mensaje_tablero_id = n.mensaje(chat, _texto_tablero(sesion), [[("Cerrar y ver las notas", f"ce:{sesion.codigo}")]])
+        codigo = sesion.codigo
+    cola.encolar({"tipo": "hacer_hoja", "codigo": codigo})
 
 
 def _texto_tablero(sesion: Sesion) -> str:

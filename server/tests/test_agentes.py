@@ -15,6 +15,7 @@ from sqlalchemy import select
 import falso
 
 PROFE = {"id": 900, "first_name": "Laura"}
+ENCOLADOS: list[dict] = []
 _ids = itertools.count(1)
 
 
@@ -25,7 +26,13 @@ def bot(cliente, monkeypatch):
     from tizapp.agents import modelo, probador
     from tizapp.bot import manejador
 
-    monkeypatch.setattr(cola, "encolar", lambda mensaje, esperar=False: cola._en_local(mensaje))
+    def encolar(mensaje, esperar=False):
+        ENCOLADOS.append(mensaje)
+        if mensaje["tipo"] != "hacer_hoja":             # la hoja abre un navegador contra el servicio: se prueba aparte
+            cola._en_local(mensaje)
+
+    ENCOLADOS.clear()
+    monkeypatch.setattr(cola, "encolar", encolar)
     monkeypatch.setattr(probador, "probar", lambda token, edad, con_agente=True: (
         {"ok": True, "fallos": [], "capturas": [], "como": "recorrido fijo"}, modelo.Uso()))
     notificador._consola.enviados.clear()
@@ -180,6 +187,7 @@ def test_aprobar_jugar_cerrar_y_proponer_refuerzo(bot, cliente):
     cerrar = _boton(enviados, "ce:")
     codigo = cerrar.split(":")[1]
     assert "Aún no entra nadie" in enviados[-1]["texto"]
+    assert ENCOLADOS[-1] == {"tipo": "hacer_hoja", "codigo": codigo}          # la hoja en PDF se prepara al publicar
 
     juego = cliente.get(f"/api/sesion/{codigo}/juego").json()["juego"]
     ids = [p["id"] for n in juego["niveles"] for p in n["preguntas"]]
@@ -250,6 +258,10 @@ def test_solo_el_dueno_toca_sus_juegos_y_la_lista_cerrada_se_respeta(bot, monkey
     manejador.procesar({"update_id": next(_ids), "callback_query": {"id": "c2", "from": {"id": 901, "first_name": "Otro"},
                                                                    "data": aprobar, "message": {"chat": {"id": 77}}}})
     assert _juego(int(aprobar.split(":")[1]))[0] == "en_revision"
+
+    monkeypatch.setenv("TIZAPP_TOPE_GLOBAL", "1")                # ya se pidió un juego hoy: el siguiente no se arma
+    decir("Otro de sumas para niños de 7 años")
+    assert "Por hoy ya armé todos los juegos" in enviados[-1]["texto"]
 
     monkeypatch.setenv("TIZAPP_PROFESORES_PERMITIDOS", "900")
     manejador.procesar({"update_id": next(_ids), "message": {"chat": {"id": 77, "type": "private"}, "from": {"id": 901}, "text": "hola"}})

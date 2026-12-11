@@ -327,9 +327,14 @@ def _armar(sol: dict, bit: Bitacora) -> None:
     captura = next((c for c in prueba.get("capturas", []) if c.endswith("pregunta.png")), None)
     bit.encabezado = "Así se armó:"
     bit.mostrar()
+    enviado = False
     if captura and len(texto) <= 1000:
-        notificador().foto(sol["chat"], almacen().leer(captura), texto, botones)
-    else:
+        try:
+            notificador().foto(sol["chat"], almacen().leer(captura), texto, botones)
+            enviado = True
+        except Exception:
+            log.exception("No se pudo enviar la captura; la vista previa va como texto")
+    if not enviado:
         notificador().mensaje(sol["chat"], texto, botones)
     _dejar(sol_id, "listo", {"juego_id": borrador["juego_id"]})
     _marcar(sol_id, estado="lista", paso="listo")

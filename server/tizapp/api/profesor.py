@@ -59,14 +59,24 @@ def _pdf(url: str) -> bytes:
         raise HTTPException(501, "No hay navegador para armar el PDF. La hoja se puede imprimir desde su página.") from e
 
 
+def guardar_hoja(codigo: str) -> str:
+    """Deja el PDF de la hoja en el almacén (una sola vez) y devuelve su ruta.
+
+    Al publicar, el trabajador de agentes la prepara de antemano: abrir el navegador en frío tarda
+    y así la primera descarga del profesor no espera.
+    """
+    ruta = f"hojas/{codigo}.pdf"
+    if not almacen().existe(ruta):
+        # El servicio se llama a sí mismo por la dirección local: el navegador corre en la misma máquina.
+        almacen().guardar(ruta, _pdf(f"http://127.0.0.1:{config().puerto}/hoja/{codigo}"))
+    return ruta
+
+
 @router.get("/hoja/{codigo}.pdf")
 def hoja_pdf(codigo: str, db: Session = Depends(dep_db)):
     sesion = sesiones.buscar(db, codigo)
     if sesion is None:
         raise HTTPException(404, "No existe esa sesión.")
-    ruta = f"hojas/{sesion.codigo}.pdf"
-    if not almacen().existe(ruta):
-        # La función se llama a sí misma por la dirección local: el navegador corre en la misma máquina.
-        almacen().guardar(ruta, _pdf(f"http://127.0.0.1:{config().puerto}/hoja/{sesion.codigo}"))
+    ruta = guardar_hoja(sesion.codigo)
     return Response(almacen().leer(ruta), media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="Hoja_{sesion.codigo}.pdf"'})

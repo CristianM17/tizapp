@@ -51,6 +51,19 @@ def crear_refuerzo(mensaje: dict) -> None:
     flujo.crear_refuerzo(mensaje["solicitud_id"])
 
 
+@trabajo("hacer_hoja")
+def hacer_hoja(mensaje: dict) -> None:
+    """Prepara el PDF de la hoja imprimible apenas se publica el juego."""
+    from fastapi import HTTPException
+
+    from tizapp.api.profesor import guardar_hoja
+
+    try:
+        log.info("Hoja lista: %s", guardar_hoja(mensaje["codigo"]))
+    except HTTPException as e:              # sin navegador: la hoja se imprime desde su página
+        log.warning("No se preparó la hoja de %s: %s", mensaje["codigo"], e.detail)
+
+
 @trabajo("probar_juego")
 def probar_juego(mensaje: dict) -> None:
     """Recorre un borrador en el navegador, sin modelo. Sirve para comprobar el navegador del servicio."""

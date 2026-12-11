@@ -106,6 +106,76 @@ input:focus-visible, button:focus-visible, a:focus-visible, .enunciado:focus-vis
 .resultado .mal { background: var(--mal-fondo); color: var(--mal); }
 .resultado .guardada { background: var(--fondo); color: var(--suave); }
 
+.racha { background: var(--fondo); color: var(--acento); }
+.enlace { display: block; margin: .9rem auto 0; padding: .4rem .6rem; background: none; border: 0; color: var(--suave); font-size: .9rem; text-decoration: underline; cursor: pointer; }
+.solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Barra: estrellas, tiempo y sonido */
+.barra-chips { display: inline-flex; align-items: center; gap: .5rem; }
+.chip { display: inline-flex; align-items: center; gap: .25rem; min-height: 34px; padding: .15rem .6rem; border-radius: 999px; border: 0; background: var(--tarjeta); font-weight: 800; font-variant-numeric: tabular-nums; }
+button.chip { cursor: pointer; min-width: 40px; justify-content: center; color: var(--suave); }
+#estrellas .icono { color: var(--acento); }
+#estrellas.sube { animation: sube .5s ease-out; }
+@keyframes sube { 40% { scale: 1.25; } }
+
+/* Cómo se juega, antes del nivel */
+.como-jugar { display: flex; align-items: center; gap: .8rem; background: var(--cielo); border-radius: 14px; padding: .8rem 1rem; margin-bottom: .2rem; }
+.como-jugar p { margin: 0; }
+.como-mascota { flex: none; width: 56px; animation: saludo 2.4s ease-in-out infinite; }
+
+/* Minijuegos: las opciones se mueven dentro de una escena */
+.con-juego .barra { margin-bottom: .6rem; }
+.con-juego .tarjeta { padding: .9rem; }
+.con-juego .planteo { display: flex; align-items: center; gap: .8rem; margin-bottom: .5rem; }
+.con-juego .enunciado { flex: 1; font-size: 1.15rem; margin: 0; }
+.con-juego .dibujo { flex: none; margin: 0; }
+.con-juego .dibujo-circulo { width: 92px; }
+.con-juego .dibujo-barra, .con-juego .dibujo-conjunto, .con-juego .dibujo-recta { width: 44%; }
+.con-juego .ayudas .boton-suave { min-height: 38px; padding: .3rem .8rem; font-size: .85rem; }
+.con-juego .enlace { margin-top: .5rem; }
+#seguir { scroll-margin-bottom: 16px; }
+.opciones.arena { position: relative; display: block; height: clamp(300px, calc(100vh - 24rem), 460px); height: clamp(300px, calc(100dvh - 24rem), 460px); border-radius: 16px; overflow: hidden; background: var(--cielo); border: 1px solid var(--borde); touch-action: none; user-select: none; -webkit-user-select: none; }
+.arena .escenario { height: 64px; opacity: .9; }
+.arena .opcion { position: absolute; left: 0; top: 0; width: auto; min-height: 46px; padding: .35rem .9rem .35rem .45rem; gap: .5rem; white-space: nowrap; border-radius: 999px; box-shadow: 0 3px 0 var(--borde); will-change: transform; }
+.arena .opcion:disabled { opacity: 1; }
+.arena.reposo .opcion, .arena.reposo .arena-mascota { transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
+.arena-mascota { position: absolute; left: 0; bottom: 10px; width: 64px; height: 64px; will-change: transform; pointer-events: none; }
+.arena-mascota svg { display: block; width: 100%; height: 100%; }
+.arena-mascota.feliz svg { animation: brinco .6s ease-out 2; }
+.arena-mascota.triste svg { animation: niega .5s ease-in-out; }
+@keyframes brinco { 40% { translate: 0 -22px; } }
+@keyframes niega { 25% { rotate: -9deg; } 75% { rotate: 9deg; } }
+.arena-ayuda { position: absolute; inset: auto 0 84px 0; margin: 0; text-align: center; font-size: .92rem; font-weight: 700; color: var(--suave); pointer-events: none; transition: opacity .4s; }
+.arena.jugando .arena-ayuda { opacity: 0; }
+.arena-confirma { position: absolute; inset: 0; display: grid; align-content: center; gap: .6rem; padding: 1.2rem; background: var(--tarjeta); background: color-mix(in srgb, var(--tarjeta) 94%, transparent); text-align: center; z-index: 2; }
+.arena-confirma p { margin: 0; font-size: 1.2rem; }
+
+/* Globos */
+.m-globos .opcion { width: 108px; height: 116px; padding: 6px; justify-content: center; text-align: center; border: 0; border-radius: 50% 50% 50% 50% / 46% 46% 54% 54%; background: var(--globo); color: #fff; box-shadow: inset -10px -12px 0 rgba(0, 0, 0, .12); font-size: .95rem; line-height: 1.1; white-space: normal; overflow-wrap: anywhere; overflow: visible; }
+.m-globos .opcion.t-corto { font-size: 1.6rem; }
+.m-globos .opcion.t-medio { font-size: 1.25rem; }
+.m-globos .opcion:nth-of-type(1) { --globo: #c2456b; }
+.m-globos .opcion:nth-of-type(2) { --globo: #00798c; }
+.m-globos .opcion:nth-of-type(3) { --globo: #6a4c93; }
+.m-globos .opcion:nth-of-type(4) { --globo: #30638e; }
+.m-globos .opcion .letra { display: none; }
+.m-globos .opcion::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 26px; background: var(--suave); opacity: .55; }
+.m-globos .opcion::before { content: ""; position: absolute; left: 50%; top: calc(100% - 3px); width: 12px; height: 8px; translate: -50% 0; background: var(--globo); border-radius: 2px 2px 6px 6px; }
+.m-globos .opcion.elegida { outline: 4px solid var(--tinta); outline-offset: 2px; }
+.m-globos.reposo .opcion:not(.elegida):not(.correcta) { opacity: .5; }
+.m-globos .opcion.correcta { outline: 5px solid var(--bien); outline-offset: 2px; background: var(--globo); }
+.m-globos .opcion.incorrecta { outline: 5px solid var(--mal); outline-offset: 2px; background: var(--globo); }
+.m-atrapar .opcion.elegida { box-shadow: 0 3px 0 var(--acento); }
+
+/* Confeti */
+.confeti { position: fixed; inset: 0; pointer-events: none; z-index: 20; --c0: var(--acento); --c1: #c2456b; --c2: #6a4c93; --c3: #00798c; }
+.confeti i { position: absolute; width: 9px; height: 14px; border-radius: 2px; background: var(--c); animation: confeti 1.2s cubic-bezier(.15, .7, .3, 1) both; }
+@keyframes confeti {
+  0% { transform: translate(0, 0) rotate(0); opacity: 1; }
+  55% { transform: translate(var(--x), var(--y)) rotate(var(--g)); opacity: 1; }
+  100% { transform: translate(calc(var(--x) * 1.25), calc(var(--y) + 190px)) rotate(calc(var(--g) * 1.7)); opacity: 0; }
+}
+
 /* Final */
 .puntaje { font-size: 1.2rem; }
 .puntaje b { font-size: 2.2rem; color: var(--acento); }
@@ -129,4 +199,4 @@ input:focus-visible, button:focus-visible, a:focus-visible, .enunciado:focus-vis
   .enunciado { font-size: 1.6rem; }
   .dibujo-circulo svg { max-width: 230px; }
 }
-@media (prefers-reduced-motion: reduce) { .portada-mascota { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .portada-mascota, .como-mascota, .arena-mascota svg, #estrellas.sube { animation: none; } }

@@ -36,6 +36,7 @@
     {
       "id": "n1",
       "titulo": "Partes de un entero",
+      "minijuego": "atrapar",
       "preguntas": [
         {
           "id": "p1",
@@ -97,6 +98,7 @@
     {
       "id": "n2",
       "titulo": "¿Cuál es mayor?",
+      "minijuego": "globos",
       "preguntas": [
         {
           "id": "p4",
@@ -138,6 +140,7 @@
     {
       "id": "n3",
       "titulo": "Reto final: fracciones iguales",
+      "minijuego": "botones",
       "preguntas": [
         {
           "id": "p7",

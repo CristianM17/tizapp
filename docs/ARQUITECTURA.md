@@ -72,7 +72,49 @@ Constructor -> cambia el estado a "publicado", genera codigo de sesion, enlace y
 Bot -> Profesor: enlace y QR
 ```
 
-Estados de un juego: `borrador`, `en_revision`, `publicado`, `cerrado`, `archivado`. Solo `publicado` es accesible para alumnos; la vista previa usa un token distinto que no registra resultados.
+Estados de un juego: `borrador`, `en_revision`, `publicado`, `bajado`, `vencido`, `archivado`. Solo `publicado` es accesible para alumnos; la vista previa usa un token distinto que no registra resultados. El ciclo de vida completo y el almacenamiento en S3 estan en la seccion 3.4.
+
+### 3.4 Vida del juego y almacenamiento en S3
+
+Principio: un juego publicado es un paquete inmutable guardado en S3. Lo que se sirvio una vez no cambia; si el profesor modifica algo, se crea una version nueva y la anterior se conserva.
+
+Vigencia:
+- Al aprobar, el profesor elige cuanto tiempo vive el juego (por defecto 7 dias; se propone ofrecer 1 dia, 7 dias, 30 dias). Pasado ese tiempo el juego pasa a `vencido` y deja de aceptar alumnos.
+- El profesor puede extender la vigencia (`/extender`) o bajarlo antes (`/bajar`). Bajar un juego cambia su estado a `bajado`: el enlace muestra "Juego no disponible", pero los archivos y los resultados se conservan en S3 y en la base de datos.
+- Un juego bajado o vencido se puede volver a publicar (`/republicar`) con la misma version o con una nueva.
+
+Estructura en S3:
+
+```
+s3://tizapp-juegos/
+  publico/juegos/{juego_id}/v{n}/        servido por CloudFront
+      index.html
+      game.js, estilos.css               copia del motor del juego en esa fecha
+      game.public.json                   enunciados, opciones, pistas, niveles, tema visual
+      assets/                            SVG e imagenes usados
+  privado/juegos/{juego_id}/v{n}/        sin acceso publico; solo el servidor
+      game.key.json                      respuestas correctas, pesos y retroalimentacion
+  privado/reportes/{sesion_id}/          Excel generados
+```
+
+Reglas:
+1. Separar el JSON en dos archivos. Las preguntas y pistas viven en `game.public.json` (el navegador las necesita). Las respuestas correctas viven en `game.key.json`, en una ruta privada: si estuvieran en el archivo publico se podrian leer inspeccionando la pagina, y se rompe la decision de que el servidor corrige siempre.
+2. Cada version es inmutable. El Constructor sube la carpeta `v{n}` completa al aprobar. Nunca se sobrescribe; editar crea `v{n+1}`.
+3. El HTML y el JS se copian dentro de cada version (no se enlazan a un motor compartido). Asi una mejora posterior del motor no rompe juegos ya publicados.
+4. Cada sesion queda fijada a la version con la que se abrio. Un juego que ya sirvio se mantiene igual aunque el profesor edite despues. Los alumnos que ya estan jugando terminan con la misma version.
+5. La vigencia y el estado se verifican en el servidor, no en S3: al cargar, el juego consulta la API de sesion y, si esta bajado o vencido, recibe un error 410 y muestra "Juego no disponible".
+6. Los archivos se sirven por CloudFront con cache larga (son inmutables, la ruta incluye la version).
+7. Se guarda en la base de datos el indice (juego, version, ruta en S3, estado, vigencia) para que el bot pueda listar, bajar, editar y republicar.
+
+Edicion de un juego existente:
+```
+Profesor -> /editar (elige el juego)
+Bot -> muestra las preguntas con [Quitar] [Pedir otra] [Cambiar] o una instruccion en texto
+Orquestador -> crea v{n+1} desde v{n} con los cambios; Validador y Probador la revisan de nuevo
+Profesor -> [Aprobar] la nueva version (el check es obligatorio tambien en cada version)
+Profesor elige: publicarla con un enlace nuevo, o reemplazar el enlace actual para sesiones nuevas
+```
+Las sesiones ya abiertas no cambian de version; las sesiones nuevas usan la version elegida. Los reportes indican siempre la version con la que se jugo.
 
 ### 3.2 Juego y cierre
 
@@ -103,6 +145,8 @@ El chat de destino se guarda al crear el juego (`chat_id` del profesor). Si el p
 ## 4. Esquema del juego (game.json)
 
 Contrato central entre agentes, servidor y juego. Se valida con pydantic y JSON Schema en `server/tizapp/schema`.
+
+Nota: el ejemplo de abajo muestra el juego completo tal como lo generan los agentes. Al publicar, el Constructor lo separa en `game.public.json` (sin los campos `correcta`, `peso` ni `retroalimentacion_*`) y `game.key.json` (solo esos campos, indexados por id de pregunta). Ver seccion 3.4.
 
 ```json
 {
@@ -229,8 +273,10 @@ profesores(id, telegram_user_id, nombre, creado_en)
 chats(id, profesor_id, telegram_chat_id)
 
 juegos(id, profesor_id, chat_id, titulo, tema, categoria, formato, edad,
-       estado, json_juego, version, aprobado_en, creado_en)
-sesiones(id, juego_id, codigo, estado, abre_en, cierra_en, esperados, cerrada_por)
+       estado, version_actual, creado_en)
+juegos_versiones(id, juego_id, n, ruta_publica_s3, ruta_privada_s3, hash,
+                 aprobado_en, vigente_hasta, bajado_en, creado_en)
+sesiones(id, juego_id, version_id, codigo, estado, abre_en, cierra_en, esperados, cerrada_por)
 alumnos(id, sesion_id, nombre, creado_en)            -- sin correo ni telefono
 intentos(id, alumno_id, inicio, fin, completo)
 respuestas(id, intento_id, pregunta_id, subtema, respuesta, correcta, tiempo_ms, pistas)
@@ -271,6 +317,11 @@ Respaldo ante fallos de red (decision tomada): el navegador guarda cada respuest
 | /cerrar | Cierra una sesion y envia el reporte |
 | /reporte | Reenvia el Excel de una sesion |
 | /borrar | Borra los datos de alumnos de una sesion |
+| /juegos | Lista los juegos del profesor con estado y vigencia |
+| /bajar | Baja un juego: el enlace deja de funcionar y los archivos se conservan |
+| /extender | Amplia la vigencia de un juego |
+| /republicar | Vuelve a publicar un juego bajado o vencido |
+| /editar | Crea una version nueva de un juego para modificarlo (con nueva aprobacion) |
 | [Aprobar refuerzo] | Publica un juego de refuerzo propuesto |
 
 ## 11. Seguridad y privacidad
@@ -286,7 +337,7 @@ Respaldo ante fallos de red (decision tomada): el navegador guarda cada respuest
 ## 12. Despliegue
 
 - Un contenedor con el servidor FastAPI y Playwright en AWS App Runner (o ECS Fargate si App Runner limita el Probador), que sirve la API y el bot por webhook.
-- Juego estatico, banco de imagenes y reportes generados en S3 con CloudFront por delante.
+- Juegos publicados (HTML, JS, JSON publico y recursos) en S3 con CloudFront por delante; respuestas correctas y reportes en una ruta privada de S3. Detalle en la seccion 3.4.
 - PostgreSQL en Amazon RDS (instancia pequena para la demo).
 - Claves en AWS Secrets Manager; `.env` solo en local.
 - Supuesto a confirmar: se reemplaza Supabase por RDS para quedar todo en AWS.
@@ -368,4 +419,8 @@ Estado tras la revision del equipo (10 de diciembre de 2026):
 | 10 | Integracion con Deska | Pendiente: se evalua cuando sea posible |
 | 11 | Licencia | Resuelta: MIT |
 
-Abiertas ademas: Whisper de OpenAI o Amazon Transcribe para la voz.
+Abiertas ademas:
+- Whisper de OpenAI o Amazon Transcribe para la voz.
+- Vigencia por defecto del juego (propuesta: 7 dias) y opciones que se ofrecen al profesor.
+- Por cuanto tiempo se conservan en S3 los juegos bajados o vencidos (propuesta: 180 dias con regla de ciclo de vida de S3, o indefinido si el costo es bajo).
+- Al editar, si se reemplaza el enlace actual o siempre se crea uno nuevo (propuesta: el profesor elige).

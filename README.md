@@ -33,7 +33,8 @@ Flujo completo:
 4. Al aprobar, el bot responde con el enlace y un QR para compartir con los ninos.
 5. Cada nino abre el enlace, escribe su nombre o apodo (si aplica) y juega.
 6. Cuando el juego termina (el profesor lo cierra, vence la hora limite o todos los alumnos esperados terminaron), el bot envia al mismo chat un archivo Excel con las notas y el analisis.
-7. El agente de refuerzo propone un juego de refuerzo para los alumnos o grupos con dificultades. El profesor lo aprueba con un toque y se publica.
+7. El juego vive por el tiempo que el profesor elija (por defecto 7 dias). El profesor puede bajarlo, extender su vigencia o editarlo; cada juego se guarda en S3 como un paquete inmutable, y editar crea una version nueva sin tocar la que ya se sirvio.
+8. El agente de refuerzo propone un juego de refuerzo para los alumnos o grupos con dificultades. El profesor lo aprueba con un toque y se publica.
 
 ## 3. Funcionalidades
 

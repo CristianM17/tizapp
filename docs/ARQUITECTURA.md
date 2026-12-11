@@ -107,7 +107,7 @@ flowchart TB
 
 | Recurso | Configuración | Para qué |
 |---|---|---|
-| Lambda `tizapp-web` | Imagen de contenedor con Lambda Web Adapter, 1 GB, 30 s, Function URL pública | Sirve el juego, la API de sesión, el tablero y el webhook de Telegram. Responde rápido y deja lo lento en la cola |
+| Lambda `tizapp-web` | Imagen de contenedor con Lambda Web Adapter, 2 GB, 90 s, Function URL pública | Sirve el juego, la API de sesión, el tablero y el webhook de Telegram. Responde rápido y deja lo lento en la cola |
 | Lambda `tizapp-agentes` | La misma imagen, 3 GB, 900 s, disparada por SQS de a un mensaje | Corre a los agentes, transcribe, prueba el juego con Playwright, genera el Excel y el PDF, y escribe al profesor |
 | SQS `tizapp-trabajos` | Visibilidad de 960 s, dos intentos, cola de fallos | Separa "recibir" de "trabajar": Telegram recibe su 200 al instante y el trabajo largo corre aparte |
 | EventBridge | Una regla cada minuto que deja un mensaje `reloj` en la cola | Cierra las sesiones que llegaron a su hora límite |

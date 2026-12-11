@@ -1,0 +1,358 @@
+# Arquitectura
+
+Propuesta tecnica de "Tizapp" para revision del equipo. Todo lo marcado como "Decision abierta" se confirma en la revision.
+
+## 1. Principios de diseno
+
+1. El profesor siempre aprueba. Ningun juego se publica sin el check del profesor, ni ningun refuerzo, ni ningun mensaje a familias.
+2. El LLM rellena datos, no escribe el programa. El juego se arma a partir de plantillas fijas y un archivo JSON validado; asi se evitan los cortes de salida y los errores de codigo.
+3. Validar antes de mostrar. Esquema JSON, Validador pedagogico y Probador en navegador antes de pedir la aprobacion.
+4. Sin cuentas para el alumno. Una sesion de juego se identifica por un codigo; el alumno solo escribe un nombre o apodo.
+5. Liviano. El juego del alumno es estatico, sin framework pesado, con pocos kilobytes por escena.
+6. Un flujo bien terminado vale mas que cinco a medias.
+
+## 2. Vista general
+
+```
+ Profesor (Telegram: voz, texto, botones)
+        |
+        v
+ +-------------------- Servidor (Node.js, Fastify) --------------------+
+ |  Bot Telegram (grammY)   <->   Orquestador                           |
+ |        |                         |                                   |
+ |        |                 Equipo de agentes (LLM con herramientas)    |
+ |        |   Pedagogo, Validador, Disenador, Artista, Constructor,     |
+ |        |   Probador, Analista, Refuerzo, Reportero                   |
+ |        |                         |                                   |
+ |  API publica del juego    Generador de reportes (Excel)              |
+ +-------------|-----------------------|--------------------------------+
+               |                       |
+               v                       v
+        Juego web (alumno)       Base de datos (Supabase / PostgreSQL)
+        enlace y QR              juegos, sesiones, alumnos, respuestas
+               ^
+               |
+        Ninos (celular)
+```
+
+Componentes:
+
+| Componente | Ubicacion | Funcion |
+|---|---|---|
+| Bot de Telegram | apps/server | Entrada del profesor, vista previa, aprobacion, envio de enlace, QR y Excel |
+| Orquestador | apps/server y packages/agents | Coordina agentes y mantiene el estado de cada solicitud |
+| Agentes | packages/agents | Prompts, herramientas y esquemas de salida de cada rol |
+| Esquema del juego | packages/game-schema | Definicion y validacion del JSON del juego |
+| Juego del alumno | apps/player | Lee el JSON y lo ejecuta con plantillas por mecanica y formato |
+| API de sesion | apps/server | Entrega el juego, recibe respuestas, cierra sesiones |
+| Reportes | packages/report | Calcula notas y genera el Excel |
+| Base de datos | Supabase | Persistencia |
+
+## 3. Flujo extremo a extremo
+
+### 3.1 Creacion y aprobacion
+
+```
+Profesor -> Bot: audio o texto
+Bot -> Whisper (si es audio) -> texto
+Bot -> Orquestador: solicitud
+Orquestador -> infiere {tema, edad, categoria, formato, duracion, cantidad de preguntas}
+   si falta un dato critico -> pregunta con botones (categoria, formato)
+Pedagogo -> borrador de objetivos y preguntas (JSON)
+Validador -> resuelve cada pregunta de forma independiente
+   si no coincide -> devuelve al Pedagogo (maximo 2 reintentos) o marca como dudosa
+Disenador -> mecanica y estructura de niveles
+Artista -> recursos graficos (segun formato)
+Constructor -> game.json valido contra el esquema; publica una version "borrador" con enlace de vista previa
+Probador -> abre el borrador en un navegador, juega, intenta ganar y perder, reporta fallos
+   si hay fallos -> Constructor corrige (maximo 2 reintentos)
+Bot -> Profesor: resumen, advertencias del Validador, enlace de vista previa, botones [Aprobar] [Editar] [Rechazar]
+Profesor -> [Aprobar]
+Constructor -> cambia el estado a "publicado", genera codigo de sesion, enlace y QR
+Bot -> Profesor: enlace y QR
+```
+
+Estados de un juego: `borrador`, `en_revision`, `publicado`, `cerrado`, `archivado`. Solo `publicado` es accesible para alumnos; la vista previa usa un token distinto que no registra resultados.
+
+### 3.2 Juego y cierre
+
+```
+Alumno abre enlace -> escribe nombre o apodo (si aplica) -> juega
+Cada respuesta -> API de sesion -> se guarda (alumno, pregunta, respuesta, correcta, tiempo, pistas)
+Cierre de sesion, por cualquiera de:
+   a) el profesor presiona [Cerrar] en el bot
+   b) vence la hora limite configurada
+   c) terminaron todos los alumnos esperados (si el profesor indico la cantidad)
+Al cerrar:
+   Analista -> notas, estadisticas, errores comunes, grupos
+   Reportero -> Excel + resumen
+   Bot -> envia el Excel y el resumen al mismo chat donde se creo el juego
+   Agente de refuerzo -> propone juegos de refuerzo (el profesor aprueba cada uno)
+```
+
+El chat de destino se guarda al crear el juego (`chat_id` del profesor). Si el profesor escribe desde otro chat, el reporte llega al chat que creo el juego, salvo que use `/reporte` para pedirlo de nuevo.
+
+### 3.3 Reglas de sesion
+
+- Un alumno que repite el mismo nombre en la misma sesion continua su intento si no ha terminado; si ya termino, se crea un nuevo intento y el reporte usa el mejor o el ultimo segun la configuracion (decision abierta, por defecto el primer intento cuenta para la nota).
+- Una sesion cerrada rechaza nuevas respuestas.
+- Alumnos que empezaron y no terminaron aparecen como "sin terminar" con las respuestas parciales.
+
+## 4. Esquema del juego (game.json)
+
+Contrato central entre agentes, servidor y juego. Se valida con JSON Schema en `packages/game-schema`.
+
+```json
+{
+  "version": 1,
+  "meta": {
+    "titulo": "Fracciones con la granja",
+    "tema": "Fracciones",
+    "subtemas": ["fraccion de un entero", "comparar fracciones"],
+    "edad": 9,
+    "idioma": "es",
+    "categoria": "evaluacion",
+    "formato": "mixto",
+    "mecanica": "carrera_respuestas",
+    "escala": { "min": 0, "max": 5, "aprueba": 3 },
+    "pide_nombre": true,
+    "tiempo_limite_seg": 900,
+    "lectura_en_voz_alta": true
+  },
+  "tema_visual": { "mascota": "oveja", "fondo": "granja", "paleta": "calida" },
+  "niveles": [
+    {
+      "id": "n1",
+      "titulo": "Partes de un entero",
+      "explicacion": "Texto corto opcional, usado en la categoria aprendizaje",
+      "preguntas": [
+        {
+          "id": "p1",
+          "subtema": "fraccion de un entero",
+          "enunciado": "Una pizza esta cortada en 4 partes iguales. Te comes 1. Que fraccion comiste?",
+          "imagen": "assets/pizza_1_4.svg",
+          "tipo": "opcion_multiple",
+          "opciones": ["1/2", "1/4", "1/3", "4/1"],
+          "correcta": 1,
+          "peso": 1,
+          "pistas": ["Cuenta en cuantas partes se corto la pizza", "El numero de abajo dice cuantas partes hay en total"],
+          "retroalimentacion_acierto": "Muy bien",
+          "retroalimentacion_error": "Recuerda: el numero de abajo es el total de partes"
+        }
+      ]
+    }
+  ],
+  "validacion": {
+    "validador": { "total": 12, "coinciden": 11, "dudosas": ["p7"] },
+    "probador": { "ok": true, "fallos": [] },
+    "aprobado_por_profesor": false,
+    "aprobado_en": null
+  }
+}
+```
+
+Reglas del esquema segun categoria y formato:
+
+| Campo | Aprendizaje | Quiz | Refuerzo | Evaluacion |
+|---|---|---|---|---|
+| Pistas | libres | limitadas | libres | desactivadas |
+| Explicaciones entre niveles | si | no | breves | no |
+| Nota guardada | no | opcional | opcional | si |
+| Nombre del alumno | opcional | opcional | si | si |
+| Tiempo limite | no | por pregunta | no | global |
+
+| Formato | Reglas |
+|---|---|
+| texto | Sin imagenes obligatorias; enunciados completos; botones grandes |
+| grafico | Imagen o escena por pregunta; enunciado corto; lectura en voz alta activada por defecto |
+| mixto | Escena grafica con enunciado completo en texto |
+
+Tipos de pregunta iniciales: `opcion_multiple` y `verdadero_falso`. Segundo nivel: `arrastrar_y_soltar` y `emparejar`. El resto se agrega solo si sobra tiempo.
+
+Mecanicas iniciales (acotar a 2): `carrera_respuestas` y `aventura_por_niveles` (jefe final). Memoria y arrastrar quedan como extras.
+
+## 5. Agentes
+
+Cada agente es una funcion con un prompt de sistema, un conjunto de herramientas y una salida con esquema JSON estricto. La salida de uno es la entrada del siguiente. Cuando un agente falla la validacion, el orquestador lo reintenta con el error como contexto (maximo 2 veces) y, si persiste, avisa al profesor en lugar de continuar.
+
+| Agente | Entrada | Herramientas | Salida |
+|---|---|---|---|
+| Orquestador | Mensaje del profesor, historial | `preguntar_al_profesor`, `llamar_agente`, `guardar_estado` | Solicitud normalizada y estado del flujo |
+| Pedagogo | Solicitud | Ninguna (razonamiento) | Objetivos y preguntas en JSON |
+| Validador | Preguntas sin la respuesta correcta | Ninguna; opcional calculadora | Respuesta propia por pregunta y marca de coincidencia o duda |
+| Disenador | Preguntas, categoria, formato | Catalogo de mecanicas | Mecanica, niveles, reglas |
+| Artista | Disenio, formato | Banco de SVG, plantillas, opcional generacion de imagenes | Lista de assets |
+| Constructor | Todo lo anterior | `validar_esquema`, `publicar_borrador`, `publicar_final`, `generar_qr` | `game.json` y enlaces |
+| Probador | Enlace de vista previa | Playwright (`abrir`, `hacer_clic`, `leer_pantalla`, `capturar`) | Informe de fallos y capturas |
+| Tutor en el juego | Pregunta y respuesta del nino | Ninguna | Pista del nivel siguiente (se precalcula en el JSON para evitar latencia) |
+| Analista | Respuestas de la sesion | Consultas a la base de datos | Notas, errores comunes, grupos |
+| Agente de refuerzo | Informe del Analista | Mismos del Pedagogo y Constructor | Borradores de juegos de refuerzo por grupo |
+| Reportero | Informe del Analista | `generar_excel`, `enviar_telegram` | Archivo xlsx y mensaje |
+
+Decisiones de diseno de los agentes:
+- Validador independiente: no recibe la respuesta del Pedagogo; resuelve y se compara. Reduce el sesgo de confirmacion.
+- Las pistas se generan durante la creacion y viajan en el JSON; el Tutor no hace llamadas al LLM durante el juego, asi el juego es rapido, barato y funciona con mala conexion. (Decision abierta: tutor en vivo como extra para preguntas abiertas.)
+- Las notas se calculan con codigo determinista, no con el LLM. El LLM solo interpreta patrones de error y redacta recomendaciones.
+- Modelo: Claude para razonamiento y salida estructurada; un modelo mas pequeno para tareas simples (inferir categoria, redactar mensajes). Decision abierta.
+
+## 6. Calculo de notas
+
+- Porcentaje = suma de pesos de respuestas correctas / suma de pesos de preguntas.
+- Nota = min + porcentaje * (max - min), redondeada a un decimal. Escala por defecto 0.0 a 5.0, aprueba en 3.0.
+- Estados: `aprobado`, `en_riesgo` (entre 80 % y 100 % de la nota minima de aprobacion), `no_aprobado`, `sin_terminar`.
+- La categoria aprendizaje no genera nota; el reporte muestra participacion y dominio por subtema.
+- Pistas usadas: en quiz y refuerzo pueden restar un porcentaje configurable; en evaluacion no hay pistas.
+- La nota es una ayuda; el profesor decide la calificacion final.
+
+## 7. Reporte en Excel
+
+Generado con exceljs en memoria y enviado como documento de Telegram con nombre `Reporte_<tema>_<fecha>.xlsx`.
+
+| Hoja | Columnas |
+|---|---|
+| Resumen | Titulo, tema, categoria, formato, fecha, alumnos, completaron, promedio, maxima, minima, porcentaje de aprobacion, tiempo promedio |
+| Notas | Alumno, aciertos, errores, porcentaje, nota, estado, tiempo total, pistas usadas |
+| Detalle por pregunta | Alumno, id de pregunta, subtema, respuesta dada, correcta, tiempo, pistas |
+| Analisis por tema | Subtema, preguntas, porcentaje de acierto, preguntas mas falladas con la respuesta incorrecta mas elegida |
+| Recomendaciones | Alumno o grupo, subtema debil, causa probable, accion sugerida, juego de refuerzo propuesto |
+
+Formato: encabezados con color, columnas autoajustadas, notas con formato condicional (rojo bajo la aprobacion), fila de promedio en Notas con formulas de Excel (`PROMEDIO`) para que el profesor pueda editar y recalcular. Hojas con datos en bruto y sin celdas combinadas para facilitar filtros.
+
+Mensaje que acompana al archivo (texto corto): promedio, cuantos aprobaron, el subtema mas debil, y los alumnos en riesgo. Audio opcional.
+
+## 8. Modelo de datos (PostgreSQL)
+
+```
+profesores(id, telegram_user_id, nombre, creado_en)
+chats(id, profesor_id, telegram_chat_id)
+
+juegos(id, profesor_id, chat_id, titulo, tema, categoria, formato, edad,
+       estado, json_juego, version, aprobado_en, creado_en)
+sesiones(id, juego_id, codigo, estado, abre_en, cierra_en, esperados, cerrada_por)
+alumnos(id, sesion_id, nombre, creado_en)            -- sin correo ni telefono
+intentos(id, alumno_id, inicio, fin, completo)
+respuestas(id, intento_id, pregunta_id, subtema, respuesta, correcta, tiempo_ms, pistas)
+
+reportes(id, sesion_id, archivo_url, enviado_en)
+refuerzos(id, sesion_id, grupo, juego_id, estado)
+ejecuciones_agentes(id, solicitud_id, agente, entrada, salida, ok, duracion_ms)   -- trazabilidad para el video y la descripcion
+```
+
+Politicas: acceso de alumnos solo mediante la API del servidor con el codigo de sesion; la clave de servicio de Supabase nunca llega al navegador; los datos de alumnos se pueden borrar por sesion con un comando del profesor.
+
+## 9. API del servidor
+
+| Metodo y ruta | Quien | Funcion |
+|---|---|---|
+| POST /telegram/webhook | Telegram | Recibe mensajes y botones |
+| GET /g/:codigo | Alumno | Entrega la pagina del juego y su JSON si la sesion esta abierta |
+| GET /preview/:token | Profesor | Vista previa sin registrar resultados |
+| POST /api/sesion/:codigo/alumno | Alumno | Registra nombre o apodo, devuelve id de intento |
+| POST /api/sesion/:codigo/respuesta | Alumno | Guarda una respuesta; responde acierto, retroalimentacion y pista siguiente |
+| POST /api/sesion/:codigo/fin | Alumno | Marca el intento como completo |
+| GET /api/sesion/:codigo/estado | Profesor y bot | Participantes y progreso |
+| POST /api/sesion/:codigo/cerrar | Bot | Cierra y dispara el reporte |
+
+Decision tomada: el juego del alumno solo es una guia de presentacion. Nunca resuelve ni corrige por si solo: las respuestas correctas no viajan al navegador en ninguna categoria, y toda correccion, retroalimentacion y nota se calcula en el servidor. Las pistas si viajan precalculadas en el JSON, pero no revelan la respuesta.
+
+## 10. Comandos y botones de Telegram
+
+| Interaccion | Accion |
+|---|---|
+| Mensaje de voz o texto | Crea una solicitud de juego |
+| Botones de categoria y formato | Se muestran si el mensaje no los especifica |
+| [Aprobar] [Editar] [Rechazar] | Tras la vista previa |
+| Editar | Lista las preguntas con boton [Quitar] y [Pedir otra]; el profesor tambien puede escribir una instruccion ("hazla mas facil") |
+| /sesiones | Lista sesiones abiertas y progreso |
+| /cerrar | Cierra una sesion y envia el reporte |
+| /reporte | Reenvia el Excel de una sesion |
+| /borrar | Borra los datos de alumnos de una sesion |
+| [Aprobar refuerzo] | Publica un juego de refuerzo propuesto |
+
+## 11. Seguridad y privacidad
+
+- Secretos solo en variables de entorno; `.env` fuera del repositorio.
+- El bot responde solo a profesores registrados (el primer mensaje registra al profesor; opcional, lista de usuarios permitidos para la demo).
+- Codigos de sesion aleatorios y no adivinables; tokens de vista previa de un solo uso.
+- Limite de peticiones por IP en la API de alumnos.
+- Datos de alumnos minimos; el profesor puede borrarlos.
+- Contenido generado por IA: filtro basico de seguridad y revision obligatoria del profesor.
+- Cumplimiento: al ser datos de menores, el profesor debe tener autorizacion de la institucion; se indica en la descripcion del proyecto.
+
+## 12. Despliegue
+
+- Un servicio Node en Railway o Render (contenedor con Playwright incluido) que sirve la API, el bot por webhook y los archivos estaticos del juego.
+- Supabase para la base de datos.
+- Dominio o URL publica configurada en `PUBLIC_BASE_URL`; necesaria para el webhook de Telegram y para los enlaces y QR.
+- Para desarrollo local: modo polling del bot y tunel (por ejemplo cloudflared o ngrok) para probar el juego en un celular.
+- Decision abierta: si el Probador pesa demasiado en el contenedor, ejecutarlo en un servicio aparte o en la maquina del equipo durante la demo.
+
+## 13. Pruebas
+
+| Nivel | Que | Como |
+|---|---|---|
+| Esquema | game.json valido e invalido | Pruebas unitarias con ejemplos |
+| Notas | Calculo de nota, estados y escala | Pruebas unitarias con casos limite |
+| Excel | Hojas y columnas esperadas | Generar y reabrir con exceljs |
+| Agentes | Salida cumple esquema y preguntas correctas | Conjunto fijo de 5 temas y edades; revision manual |
+| Juego | Corre en celular de gama baja | Prueba manual con un telefono real y estrangulamiento de red |
+| Extremo a extremo | Audio a Excel | Guion de demo ejecutado de principio a fin antes de grabar |
+
+Caso fijo de demo (candidato): "Manana ensenio fracciones a ninios de 9 anios, quiero una evaluacion, formato mixto", con 3 alumnos que juegan, uno que falla comparar fracciones, cierre y Excel.
+
+## 14. Plan de construccion (2 personas, 3 dias)
+
+El reparto de personas lo define el usuario despues del aval. Los paquetes estan pensados para trabajar en paralelo con un contrato claro (el esquema de game.json y la API).
+
+### Paquetes de trabajo
+
+| Id | Paquete | Depende de | Prioridad |
+|---|---|---|---|
+| P0 | Repositorio, esquema `game.json`, ejemplos de juego, variables de entorno | Aval | Minimo |
+| P1 | Bot de Telegram: texto, audio, botones, envio de archivos | P0 | Minimo |
+| P2 | Agentes de creacion: Orquestador, Pedagogo, Validador, Disenador, Constructor | P0 | Minimo |
+| P3 | Juego del alumno: 2 mecanicas, 3 formatos, 4 categorias como configuracion | P0 | Minimo |
+| P4 | API de sesion y base de datos | P0 | Minimo |
+| P5 | Aprobacion del profesor: vista previa, botones, estados del juego | P1, P2, P3 | Minimo |
+| P6 | Cierre de sesion, calculo de notas y Excel enviado al chat | P4 | Minimo |
+| P7 | Probador con Playwright | P3 | Minimo |
+| P8 | Artista y recursos graficos para el formato grafico | P3 | Minimo |
+| P9 | Analista, recomendaciones y agente de refuerzo | P6 | Segundo nivel |
+| P10 | Tutor con pistas progresivas, lectura en voz alta | P3 | Segundo nivel |
+| P11 | Edicion de preguntas desde Telegram | P5 | Segundo nivel |
+| P12 | Despliegue, pruebas extremo a extremo, video y descripcion | todos | Minimo |
+| P13 | Extras (foto de guia, adaptativo, cooperativo, familias) | todos | Si sobra tiempo |
+
+### Propuesta de division en dos frentes (para confirmar)
+
+- Frente A, "creacion": P1, P2, P5, P7, P11. Todo lo que ocurre entre el profesor y el juego aprobado.
+- Frente B, "juego y datos": P3, P4, P6, P8, P10. Todo lo que ocurre entre el nino, el dato y el reporte.
+- Compartido: P0 al inicio (esquema, juntos), P9, P12.
+
+### Cronograma tentativo
+
+| Momento | Objetivo |
+|---|---|
+| Jueves tarde | P0 listo; esqueleto del bot que responde; juego que carga un JSON de ejemplo; tabla de respuestas |
+| Viernes manana | Creacion completa hasta el borrador; juego jugable con 1 mecanica y 3 formatos |
+| Viernes tarde | Aprobacion del profesor, publicacion, enlace y QR; guardado de respuestas |
+| Viernes noche | Cierre, notas y Excel en el chat; Probador |
+| Sabado madrugada | Pruebas extremo a extremo, segunda mecanica, refuerzo si hay tiempo |
+| Sabado hasta 10:00 | Congelar codigo, grabar video, escribir descripcion |
+| Sabado 12:00 | Entrega |
+
+Regla de recorte, en este orden: extras (P13), edicion desde Telegram (P11), tutor (P10), refuerzo (P9), segunda mecanica. No se recortan: aprobacion del profesor, Validador, Excel al cierre.
+
+## 15. Decisiones abiertas para la revision
+
+1. Stack: Node con Fastify y Supabase, contra Next.js. La propuesta evita funciones serverless por el tiempo de ejecucion de los agentes y del Probador.
+2. Mecanicas: confirmar `carrera_respuestas` y `aventura_por_niveles` como las dos iniciales.
+3. Formato grafico: SVG propios y banco de imagenes, contra generacion de imagenes con IA.
+4. Intento repetido: el primero cuenta, el ultimo cuenta o el mejor.
+5. (Resuelta) Las respuestas correctas nunca van al cliente; el servidor corrige siempre. Consecuencia: el juego necesita conexion para cada respuesta; evaluar un reintento silencioso si la red falla.
+6. Pistas precalculadas en el JSON (propuesto), contra tutor en vivo.
+7. Cierre automatico: hora limite por defecto y si se pide la cantidad de alumnos esperados.
+8. Idioma: solo espanol al inicio.
+9. Modelo y costo de tokens por juego; presupuesto para la demo.
+10. Integracion con Deska para el bonus (hasta 10 puntos): pendiente de aclarar con la organizacion.
+11. Licencia del repositorio.

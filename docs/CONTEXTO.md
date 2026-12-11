@@ -4,6 +4,8 @@ Resumen del contexto que dio origen a "Tizapp". Fuente original ampliada: `conte
 
 Fecha de referencia: 10 de diciembre de 2026.
 
+> Actualizado el 11 de diciembre de 2026: las dudas del evento ya resueltas y los cambios de alcance están en la [sección 10](#10-actualización-del-11-de-diciembre). Donde esa sección contradiga a las anteriores, manda esa.
+
 ## 1. El evento
 
 - Deskathon "Agentes para todos". Sitio oficial: https://deskathon.deska.dev/
@@ -160,3 +162,43 @@ Posicionamiento: "Las herramientas actuales te ayudan a hacer un quiz. Esta cier
 - https://devpost.com/software/tinylabs-ai-educational-game-generator
 - https://www.computingatschool.org.uk/forum-news-blogs/2025/april/i-used-ai-to-build-vital-tools-for-teaching/
 - https://arxiv.org/pdf/2603.03644.pdf
+
+## 10. Actualización del 11 de diciembre
+
+### Dudas del evento, resueltas
+
+Verificado en el sitio oficial con la sesión del equipo:
+
+| Duda | Respuesta |
+|---|---|
+| ¿El equipo quedó inscrito? | Sí. JFB DEVS aparece inscrito desde el 10 de diciembre, con dos integrantes de cuatro posibles |
+| Cierre de registro | Jueves 10 a las 6:00 p. m. de México. Ya cerró |
+| Cierre de entregas | Sábado 12 a las 12:00 p. m. de México, 1:00 p. m. de Bogotá. Se entrega desde "Mi equipo" y se puede corregir hasta el cierre |
+| Premiación | Sábado 12 a las 2:00 p. m. de México |
+| Qué se llena en la entrega | Repositorio, video y tres textos obligatorios de máximo 400 caracteres (problema y para quién, cómo se usa, cómo se usaron los agentes). Opcionales: qué lo hace distinto, qué falta, enlace de demostración y descripción del panel de Deska (500 caracteres) |
+| Puntos extra de Deska | 7 si funciona como panel de la comunidad y 3 si otros agentes de Deska usan sus acciones. Un panel con acciones no puede usar la red, así que son dos paneles distintos: ver [DESKA.md](DESKA.md) |
+| Deska para el equipo | Deska Team gratis por cinco días, contados desde que entra el primer integrante |
+
+Sigue abierto: si para los 7 puntos basta con que el panel se pueda cargar desde el repositorio o si debe estar aprobado en el Marketplace de Deska. Se pregunta en el canal de dudas.
+
+### Qué cambia frente a las secciones anteriores
+
+Son propuestas de la revisión; el equipo las confirma antes de construir.
+
+| Antes | Ahora | Por qué |
+|---|---|---|
+| Cuatro categorías, tres formatos y dos mecánicas | Evaluación y refuerzo, formato mixto, una mecánica | Queda un día y medio. Cada variante multiplica plantillas y pruebas, y el jurado ve una sola historia |
+| "Refuerzo después" (riesgo 1) | El refuerzo es imprescindible | Es lo que ninguna alternativa hace y lo que sostiene los 15 puntos de originalidad. Se recorta primero lo accesorio |
+| Once agentes | Siete; notas y Excel como código | Un agente que no decide nada no suma en "los agentes hacen el trabajo" y sí suma puntos de falla |
+| App Runner, CloudFront, versionado en S3 | Lambda con Function URL, SQS, RDS y S3 | La cuenta de AWS del equipo no tiene App Runner ni CloudFront. El versionado pasa a [DESPUES_DEL_EVENTO.md](DESPUES_DEL_EVENTO.md) |
+| Los niños juegan en su celular | Además: modo salón en una sola pantalla y hoja imprimible | En una escuela rural un niño de 9 años no suele tener celular. Sin esto el producto no llega al usuario que describe |
+| Pedido por voz o texto | Además: foto del libro o de la guía | Es como de verdad prepara clase un profesor, y el modelo ya lee imágenes |
+| Los agentes trabajan y al final avisan | Bitácora en vivo en el chat | El jurado califica con un video: lo que hacen los agentes tiene que verse |
+| Banco de imágenes | Ilustraciones descritas con datos y dibujadas por el juego | La ilustración siempre coincide con la pregunta y no hay archivos que generar ni descargar |
+
+### Pendientes
+
+- Confirmar o ajustar las propuestas de la tabla anterior y el reparto de [PLAN.md](PLAN.md).
+- Preguntar a la organización por el criterio del panel de Deska.
+- Medir el costo real de un juego en la primera corrida y fijar el tope de gasto.
+- Probar el juego en un celular de gama baja con datos móviles.

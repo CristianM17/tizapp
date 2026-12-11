@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "meta": {
+    "titulo": "Refuerzo: ¿cuál fracción es mayor?",
+    "tema": "Fracciones",
+    "subtemas": [
+      "comparar fracciones"
+    ],
+    "edad": 9,
+    "idioma": "es",
+    "categoria": "refuerzo",
+    "formato": "mixto",
+    "mecanica": "aventura_por_niveles",
+    "modo": "individual",
+    "escala": {
+      "min": 0,
+      "max": 5,
+      "aprueba": 3
+    },
+    "pide_nombre": true,
+    "tiempo_limite_seg": null,
+    "lectura_en_voz_alta": true,
+    "origen": {
+      "tipo": "voz",
+      "refuerzo_de": "K7M4QX",
+      "grupo": "Comparan mirando solo el número de abajo"
+    }
+  },
+  "tema_visual": {
+    "mascota": "zorro",
+    "escenario": "selva",
+    "paleta": "fresca"
+  },
+  "niveles": [
+    {
+      "id": "n1",
+      "titulo": "Mismo entero, pedazos distintos",
+      "explicacion": "Cuando partes lo mismo en más pedazos, cada pedazo queda más pequeño. Por eso 1/4 es menos que 1/2.",
+      "preguntas": [
+        {
+          "id": "p1",
+          "subtema": "comparar fracciones",
+          "enunciado": "Mira la barra partida en 3. ¿Cuál fracción es mayor?",
+          "ilustracion": {
+            "tipo": "fraccion",
+            "forma": "barra",
+            "partes": 3,
+            "resaltadas": 1
+          },
+          "tipo": "opcion_multiple",
+          "opciones": [
+            "1/3",
+            "1/6",
+            "Son iguales"
+          ],
+          "pistas": [
+            "Imagina la misma barra partida en 6.",
+            "¿En cuál de las dos barras el pedazo es más grande?",
+            "Con menos cortes, el pedazo es más grande."
+          ]
+        },
+        {
+          "id": "p2",
+          "subtema": "comparar fracciones",
+          "enunciado": "Entre más grande es el número de abajo, más grande es el pedazo.",
+          "tipo": "verdadero_falso",
+          "opciones": [
+            "Verdadero",
+            "Falso"
+          ],
+          "pistas": [
+            "Piensa en una torta para 2 personas y la misma torta para 10.",
+            "¿A quién le toca un pedazo más grande?"
+          ]
+        },
+        {
+          "id": "p3",
+          "subtema": "comparar fracciones",
+          "enunciado": "El zorro recorrió 3/8 del camino y el colibrí 5/8. ¿Quién va más adelante?",
+          "ilustracion": {
+            "tipo": "recta",
+            "desde": 0,
+            "hasta": 1,
+            "divisiones": 8,
+            "punto": null
+          },
+          "tipo": "opcion_multiple",
+          "opciones": [
+            "El zorro",
+            "El colibrí",
+            "Van iguales"
+          ],
+          "pistas": [
+            "Los dos caminos están partidos en 8 partes iguales.",
+            "Cuenta cuántas partes avanzó cada uno."
+          ]
+        }
+      ]
+    }
+  ]
+}

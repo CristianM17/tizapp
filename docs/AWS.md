@@ -1,0 +1,157 @@
+# Despliegue en AWS
+
+Cómo llevar Tizapp a la cuenta de AWS del equipo, cómo comprobar que quedó bien y cómo apagarlo. La arquitectura y sus razones están en [ARQUITECTURA.md](ARQUITECTURA.md#3-arquitectura-en-aws).
+
+> **Estado:** la plantilla [`infra/cloudformation.yml`](../infra/cloudformation.yml) pasa la validación de sintaxis de CloudFormation. Todavía no se ha desplegado nada: el primer despliegue se hace cuando exista la imagen del servidor. Los pasos de abajo son el procedimiento previsto y se ajustan con lo que salga en esa primera corrida.
+
+## Qué se crea
+
+```mermaid
+flowchart LR
+    subgraph pila["Pila de CloudFormation: tizapp"]
+        web["Lambda tizapp-web<br/>+ Function URL"]
+        agentes["Lambda tizapp-agentes"]
+        cola["SQS tizapp-trabajos<br/>+ tizapp-fallos"]
+        reloj["EventBridge tizapp-reloj"]
+        base[("RDS tizapp")]
+        s3[("S3 tizapp-CUENTA")]
+        sb["Secreto tizapp/base"]
+        rol["Rol de IAM"]
+    end
+    ecr["ECR tizapp<br/>(lo crea el paso 1)"] --> web
+    ecr --> agentes
+    sa["Secreto tizapp/app<br/>(se crea a mano)"] -.-> web
+    sa -.-> agentes
+```
+
+Fuera de la pila quedan dos cosas, a propósito: el repositorio de ECR (tiene que existir antes, porque la pila necesita la imagen) y el secreto `tizapp/app` (lleva claves que nadie debe escribir en un archivo).
+
+## Antes de empezar
+
+- AWS CLI v2 con un perfil que apunte a la cuenta del equipo. En los comandos se usa la variable `PERFIL`.
+- Docker.
+- El token del bot (lo entrega BotFather en Telegram) y una clave de la API de Claude.
+
+```bash
+export PERFIL=<tu-perfil>
+export REGION=us-east-1
+export CUENTA=$(aws sts get-caller-identity --profile $PERFIL --query Account --output text)
+```
+
+## Paso 0. Guardar las claves, una sola vez
+
+Las claves se escriben en la terminal de quien despliega y van directo a Secrets Manager. No se pegan en el chat, en el repositorio ni en un archivo.
+
+```bash
+aws secretsmanager create-secret --profile $PERFIL --region $REGION \
+  --name tizapp/app \
+  --secret-string '{"TELEGRAM_BOT_TOKEN":"...","TELEGRAM_WEBHOOK_SECRET":"...","ANTHROPIC_API_KEY":"..."}'
+```
+
+`TELEGRAM_WEBHOOK_SECRET` es una cadena aleatoria que uno inventa (letras, números, guion y guion bajo). Telegram la devuelve en cada llamada y el servidor rechaza lo que no la traiga.
+
+## Paso 1. Construir y subir la imagen
+
+```bash
+ECR=$CUENTA.dkr.ecr.$REGION.amazonaws.com
+TAG=$(date +%Y%m%d%H%M)
+
+aws ecr describe-repositories --repository-names tizapp --profile $PERFIL --region $REGION >/dev/null 2>&1 \
+  || aws ecr create-repository --repository-name tizapp --profile $PERFIL --region $REGION
+
+aws ecr get-login-password --profile $PERFIL --region $REGION | docker login --username AWS --password-stdin $ECR
+
+docker build --platform linux/amd64 --provenance=false --sbom=false -t $ECR/tizapp:$TAG .
+docker push $ECR/tizapp:$TAG
+```
+
+Lambda solo acepta imágenes de una plataforma y sin los anexos que BuildKit agrega por defecto; de ahí `--provenance=false --sbom=false`.
+
+Lo que debe traer la imagen:
+
+- Base `python:3.12-slim` con el servidor instalado.
+- Lambda Web Adapter, copiado desde su imagen pública a `/opt/extensions/lambda-adapter`. Es lo que traduce los eventos de Lambda (la Function URL y la cola) a peticiones HTTP normales para FastAPI.
+- Chromium y sus dependencias: `playwright install --with-deps chromium`.
+- Arranque con `uvicorn` escuchando en `$PORT`, y una ruta `/healthz` que responda apenas el proceso esté listo.
+
+## Paso 2. Desplegar la pila
+
+La dirección pública solo existe después del primer despliegue, y el servidor la necesita para armar los enlaces y los QR. Por eso se despliega dos veces la primera vez.
+
+```bash
+desplegar() {
+  aws cloudformation deploy --profile $PERFIL --region $REGION \
+    --stack-name tizapp --template-file infra/cloudformation.yml \
+    --capabilities CAPABILITY_IAM \
+    --parameter-overrides ImagenUri=$ECR/tizapp:$TAG UrlPublica="$1"
+}
+
+desplegar ""
+URL=$(aws cloudformation describe-stacks --profile $PERFIL --region $REGION --stack-name tizapp \
+  --query "Stacks[0].Outputs[?OutputKey=='UrlPublica'].OutputValue" --output text)
+desplegar "${URL%/}"
+echo $URL
+```
+
+La base tarda unos diez minutos en crearse la primera vez. Los despliegues siguientes solo cambian la imagen y toman uno o dos minutos: repetir el paso 1 y `desplegar "${URL%/}"`.
+
+## Paso 3. Conectar Telegram
+
+```bash
+curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
+  -d "url=${URL%/}/telegram/webhook" \
+  -d "secret_token=$TELEGRAM_WEBHOOK_SECRET"
+```
+
+Aquí `TELEGRAM_BOT_TOKEN` y `TELEGRAM_WEBHOOK_SECRET` son variables de la terminal de quien despliega, con los mismos valores del paso 0.
+
+## Paso 4. Comprobar
+
+| Qué | Cómo | Resultado esperado |
+|---|---|---|
+| El servicio responde | `curl ${URL%/}/healthz` | 200 |
+| Telegram llega | `curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/getWebhookInfo"` | La dirección correcta y `last_error_message` vacío |
+| La cola trabaja | Escribirle al bot y mirar `aws sqs get-queue-attributes` de `tizapp-trabajos` | El mensaje entra y sale; `tizapp-fallos` sigue en cero |
+| Los agentes corren | `aws logs tail /aws/lambda/tizapp-agentes --follow --profile $PERFIL --region $REGION` | Una línea por agente |
+| El reloj no estorba | Los mismos registros | Un trabajo `reloj` por minuto que termina en menos de un segundo |
+
+Si algo cae en `tizapp-fallos`, el mensaje conserva el trabajo completo: se lee, se corrige la causa y se reenvía a `tizapp-trabajos`.
+
+## Lo que ya se sabe de esta cuenta
+
+Aprendido en un despliegue anterior del equipo en la misma cuenta:
+
+- **App Runner** no recibe cuentas nuevas desde el 30 de abril de 2026.
+- **CloudFront** y **Bedrock con modelos de Anthropic** no están habilitados en la cuenta. Por eso el juego lo sirve la función y los agentes llaman a la API de Claude directamente.
+- **Amazon Transcribe** sí responde con las credenciales de la cuenta.
+- Una **Function URL pública necesita dos permisos** (`InvokeFunctionUrl` e `InvokeFunction` limitado a la URL). Con uno solo responde 403. La plantilla trae los dos.
+- Las cuentas nuevas tienen **tope de 3008 MB** de memoria por función; es lo que pide `tizapp-agentes`.
+
+Riesgos a vigilar en el primer despliegue:
+
+- **Chromium dentro de Lambda.** Hay que lanzarlo con `--no-sandbox`, `--single-process` y `--disable-dev-shm-usage`, y solo puede escribir en `/tmp` (la plantilla pone `HOME=/tmp`). Si no arranca a tiempo, el Probador corre su recorrido por la API y el recorrido con navegador se hace desde la máquina del equipo para el video.
+- **Arranque en frío.** La imagen con Chromium es grande; la primera llamada tras un rato de inactividad puede tardar varios segundos. Antes de grabar se hace una llamada de calentamiento.
+- **Límite de concurrencia.** La cola entrega a lo sumo dos trabajos a la vez. Alcanza para la demostración; para un salón de verdad no hace falta más, porque los niños usan la función web, no la de agentes.
+
+## Costo
+
+Estimado, sin medir: menos de 5 dólares de AWS por la semana del evento.
+
+| Servicio | Estimado |
+|---|---|
+| RDS `db.t4g.micro` | Dentro de la capa gratuita si la cuenta aún la tiene; si no, cerca de 0,40 dólares al día |
+| Lambda, SQS, EventBridge, S3, registros | Dentro de la capa gratuita con el uso de una demostración |
+| Transcribe | 0,024 dólares por minuto de audio |
+| Secrets Manager | 0,40 dólares al mes por secreto |
+
+El gasto real es el de los modelos y se mide por juego: [ARQUITECTURA.md](ARQUITECTURA.md#54-modelos-y-costo).
+
+## Apagar
+
+```bash
+aws cloudformation delete-stack --profile $PERFIL --region $REGION --stack-name tizapp
+```
+
+Borra todo lo de la pila, incluida la base. El bucket se conserva a propósito (ahí están los juegos y los reportes); para borrarlo hay que vaciarlo primero. Quedan además el repositorio de ECR y el secreto `tizapp/app`, que se borran a mano.
+
+Antes de apagar conviene quitar el webhook: `curl "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/deleteWebhook"`.

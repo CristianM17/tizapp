@@ -28,4 +28,5 @@ def cargar_app() -> None:
     if not nombre:
         return
     for clave, valor in _leer(nombre).items():
-        os.environ.setdefault(clave, str(valor))
+        if str(valor).strip():          # una clave vacía es una clave que aún no se ha puesto
+            os.environ.setdefault(clave, str(valor).strip())

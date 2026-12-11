@@ -43,6 +43,9 @@ def config() -> Config:
     _leer_env_local()
     env = os.environ.get
     entorno = env("TIZAPP_ENTORNO", "local")
+    if entorno == "aws":
+        from tizapp import secretos
+        secretos.cargar_app()           # antes de leer el token del bot y la clave del modelo
     datos = Path(env("TIZAPP_DATOS", str(RAIZ / "datos"))).resolve()
     puerto = int(env("PORT", "8080"))
     db_url = env("TIZAPP_DB_URL", "")

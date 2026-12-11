@@ -1,426 +1,574 @@
 # Arquitectura
 
-Propuesta tecnica de "Tizapp" para revision del equipo. Todo lo marcado como "Decision abierta" se confirma en la revision.
+Cómo está armado Tizapp: qué corre dónde, cómo se coordinan los agentes y qué contratos unen las piezas. Revisión del 11 de diciembre de 2026: se recorta el alcance a lo que cabe en el evento, se define el despliegue en AWS y se agregan el modo salón, la entrada por foto, la hoja imprimible y el tablero en vivo.
 
-## 1. Principios de diseno
+Lo que dice "propuesta" lo confirma el equipo antes de construirlo. La lista completa está en la [sección 14](#14-decisiones).
 
-1. El profesor siempre aprueba. Ningun juego se publica sin el check del profesor, ni ningun refuerzo, ni ningun mensaje a familias.
-2. El LLM rellena datos, no escribe el programa. El juego se arma a partir de plantillas fijas y un archivo JSON validado; asi se evitan los cortes de salida y los errores de codigo.
-3. Validar antes de mostrar. Esquema JSON, Validador pedagogico y Probador en navegador antes de pedir la aprobacion.
-4. Sin cuentas para el alumno. Una sesion de juego se identifica por un codigo; el alumno solo escribe un nombre o apodo.
-5. Liviano. El juego del alumno es estatico, sin framework pesado, con pocos kilobytes por escena.
-6. Un flujo bien terminado vale mas que cinco a medias.
+Los diagramas se dibujan aquí mismo en GitHub; también están como imágenes en [`docs/diagramas`](diagramas/).
+
+## 1. Principios
+
+1. **El profesor siempre aprueba.** Ningún juego ni refuerzo se publica sin su visto bueno.
+2. **El modelo llena datos; el programa es fijo.** Los agentes producen un `game.json` validado y el juego lo dibuja con plantillas. No se genera código en caliente.
+3. **Validar antes de mostrar.** Contrato, Validador que resuelve a ciegas y Probador que juega en un navegador, todo antes de pedir la aprobación.
+4. **El servidor corrige.** Las respuestas correctas nunca llegan al navegador.
+5. **Sin cuentas para el alumno.** Un código de sesión y un nombre o apodo.
+6. **Los agentes trabajan a la vista.** Cada paso queda en una bitácora que el profesor ve en el chat mientras ocurre.
+7. **Un flujo terminado vale más que cinco a medias.**
 
 ## 2. Vista general
 
-```
- Profesor (Telegram: voz, texto, botones)
-        |
-        v
- +-------------------- Servidor (Python, FastAPI) ---------------------+
- |  Bot Telegram (python-telegram-bot) <-> Orquestador                  |
- |        |                         |                                   |
- |        |                 Equipo de agentes (LLM con herramientas)    |
- |        |   Pedagogo, Validador, Disenador, Artista, Constructor,     |
- |        |   Probador, Analista, Refuerzo, Reportero                   |
- |        |                         |                                   |
- |  API publica del juego    Generador de reportes (Excel)              |
- +-------------|-----------------------|--------------------------------+
-               |                       |
-               v                       v
-        Juego web (alumno)       Base de datos (PostgreSQL en RDS)
-        enlace y QR              juegos, sesiones, alumnos, respuestas
-               ^
-               |
-        Ninos (celular)
+```mermaid
+flowchart LR
+    profe["Profesor<br/>voz, texto o foto<br/>en Telegram"]
+    subgraph tizapp["Tizapp"]
+        bot["Bot de Telegram"]
+        agentes["Equipo de agentes"]
+        juego["Juego web"]
+        datos[("Resultados")]
+    end
+    ninos["Niños<br/>celular o pantalla del salón"]
+
+    profe -- "1. pide el juego" --> bot
+    bot --> agentes
+    agentes -- "2. vista previa y bitácora" --> bot
+    bot -- "3. aprueba" --> agentes
+    agentes -- "4. enlace, QR y hoja imprimible" --> profe
+    profe -. "comparte" .-> ninos
+    ninos -- "5. juegan" --> juego
+    juego --> datos
+    datos --> agentes
+    agentes -- "6. Excel, recomendaciones<br/>y refuerzo propuesto" --> profe
 ```
 
-Componentes:
-
-| Componente | Ubicacion | Funcion |
+| Pieza | Carpeta | Qué hace |
 |---|---|---|
-| Bot de Telegram | server/tizapp/bot | Entrada del profesor, vista previa, aprobacion, envio de enlace, QR y Excel |
-| Orquestador | server/tizapp/agents | Coordina agentes y mantiene el estado de cada solicitud |
-| Agentes | server/tizapp/agents | Prompts, herramientas y esquemas de salida de cada rol |
-| Esquema del juego | server/tizapp/schema | Definicion y validacion del JSON del juego |
-| Juego del alumno | player | Lee el JSON y lo ejecuta con plantillas por mecanica y formato |
-| API de sesion | server/tizapp/api | Entrega el juego, recibe respuestas, cierra sesiones |
-| Reportes | server/tizapp/report | Calcula notas y genera el Excel |
-| Base de datos | Amazon RDS (PostgreSQL) | Persistencia |
+| Bot de Telegram | `server/tizapp/bot` | Recibe voz, texto y fotos; muestra la bitácora, la vista previa y los botones; entrega QR, hoja y Excel |
+| Agentes | `server/tizapp/agents` | Instrucciones, herramientas y salida estructurada de cada rol; el flujo que los coordina |
+| Contrato | `contrato/` y `server/tizapp/schema` | Definición del `game.json` y su validación |
+| Juego del alumno | `player/` | Página estática que dibuja el juego a partir del JSON público |
+| API de sesión | `server/tizapp/api` | Entrega el juego, recibe respuestas, corrige y cierra sesiones |
+| Reportes | `server/tizapp/report` | Notas con código determinista y Excel |
+| Panel de Deska | `deska/` | Tablero del profesor dentro de Deska ([DESKA.md](DESKA.md)) |
+| Infraestructura | `infra/` | Plantilla de CloudFormation y guía de despliegue ([AWS.md](AWS.md)) |
 
-## 3. Flujo extremo a extremo
+## 3. Arquitectura en AWS
 
-### 3.1 Creacion y aprobacion
+Todo corre en la cuenta personal de AWS del equipo, región `us-east-1`. Una sola imagen de contenedor se despliega dos veces: como servicio web y como trabajador de agentes.
 
-```
-Profesor -> Bot: audio o texto
-Bot -> Whisper (si es audio) -> texto
-Bot -> Orquestador: solicitud
-Orquestador -> infiere {tema, edad, categoria, formato, duracion, cantidad de preguntas}
-   si falta un dato critico -> pregunta con botones (categoria, formato)
-Pedagogo -> borrador de objetivos y preguntas (JSON)
-Validador -> resuelve cada pregunta de forma independiente
-   si no coincide -> devuelve al Pedagogo (maximo 2 reintentos) o marca como dudosa
-Disenador -> mecanica y estructura de niveles
-Artista -> recursos graficos (segun formato)
-Constructor -> game.json valido contra el esquema; publica una version "borrador" con enlace de vista previa
-Probador -> abre el borrador en un navegador, juega, intenta ganar y perder, reporta fallos
-   si hay fallos -> Constructor corrige (maximo 2 reintentos)
-Bot -> Profesor: resumen, advertencias del Validador, enlace de vista previa, botones [Aprobar] [Editar] [Rechazar]
-Profesor -> [Aprobar]
-Constructor -> cambia el estado a "publicado", genera codigo de sesion, enlace y QR
-Bot -> Profesor: enlace y QR
-```
+![Arquitectura de Tizapp en AWS](diagramas/arquitectura-aws.png)
 
-Estados de un juego: `borrador`, `en_revision`, `publicado`, `bajado`, `vencido`, `archivado`. Solo `publicado` es accesible para alumnos; la vista previa usa un token distinto que no registra resultados. El ciclo de vida completo y el almacenamiento en S3 estan en la seccion 3.4.
+El mismo diagrama en Mermaid, para editarlo sin regenerar la imagen:
 
-### 3.4 Vida del juego y almacenamiento en S3
+```mermaid
+flowchart TB
+    profe["Profesor<br/>Telegram"]
+    ninos["Niños<br/>navegador"]
+    panel["Panel de Deska"]
+    tg["Telegram Bot API"]
+    claude["API de Claude"]
 
-Principio: un juego publicado es un paquete inmutable guardado en S3. Lo que se sirvio una vez no cambia; si el profesor modifica algo, se crea una version nueva y la anterior se conserva.
+    subgraph aws["AWS · us-east-1"]
+        url["Function URL<br/>HTTPS público"]
+        web["Lambda tizapp-web<br/>FastAPI, juego estático,<br/>webhook de Telegram"]
+        reloj["EventBridge<br/>cada minuto"]
+        cola["SQS tizapp-trabajos"]
+        fallos["SQS tizapp-fallos"]
+        agentes["Lambda tizapp-agentes<br/>agentes y Playwright<br/>hasta 15 min"]
+        rds[("RDS PostgreSQL")]
+        s3[("S3 privado<br/>juegos, medios,<br/>capturas, reportes")]
+        transcribe["Amazon Transcribe"]
+        subgraph soporte["Soporte de las dos funciones"]
+            ecr["ECR<br/>una sola imagen"]
+            secretos["Secrets Manager"]
+            logs["CloudWatch Logs"]
+        end
+    end
 
-Vigencia:
-- Al aprobar, el profesor elige cuanto tiempo vive el juego (por defecto 7 dias; se propone ofrecer 1 dia, 7 dias, 30 dias). Pasado ese tiempo el juego pasa a `vencido` y deja de aceptar alumnos.
-- El profesor puede extender la vigencia (`/extender`) o bajarlo antes (`/bajar`). Bajar un juego cambia su estado a `bajado`: el enlace muestra "Juego no disponible", pero los archivos y los resultados se conservan en S3 y en la base de datos.
-- Un juego bajado o vencido se puede volver a publicar (`/republicar`) con la misma version o con una nueva.
-
-Estructura en S3:
-
-```
-s3://tizapp-juegos/
-  publico/juegos/{juego_id}/v{n}/        servido por CloudFront
-      index.html
-      game.js, estilos.css               copia del motor del juego en esa fecha
-      game.public.json                   enunciados, opciones, pistas, niveles, tema visual
-      assets/                            SVG e imagenes usados
-  privado/juegos/{juego_id}/v{n}/        sin acceso publico; solo el servidor
-      game.key.json                      respuestas correctas, pesos y retroalimentacion
-  privado/reportes/{sesion_id}/          Excel generados
-```
-
-Reglas:
-1. Separar el JSON en dos archivos. Las preguntas y pistas viven en `game.public.json` (el navegador las necesita). Las respuestas correctas viven en `game.key.json`, en una ruta privada: si estuvieran en el archivo publico se podrian leer inspeccionando la pagina, y se rompe la decision de que el servidor corrige siempre.
-2. Cada version es inmutable. El Constructor sube la carpeta `v{n}` completa al aprobar. Nunca se sobrescribe; editar crea `v{n+1}`.
-3. El HTML y el JS se copian dentro de cada version (no se enlazan a un motor compartido). Asi una mejora posterior del motor no rompe juegos ya publicados.
-4. Cada sesion queda fijada a la version con la que se abrio. Un juego que ya sirvio se mantiene igual aunque el profesor edite despues. Los alumnos que ya estan jugando terminan con la misma version.
-5. La vigencia y el estado se verifican en el servidor, no en S3: al cargar, el juego consulta la API de sesion y, si esta bajado o vencido, recibe un error 410 y muestra "Juego no disponible".
-6. Los archivos se sirven por CloudFront con cache larga (son inmutables, la ruta incluye la version).
-7. Se guarda en la base de datos el indice (juego, version, ruta en S3, estado, vigencia) para que el bot pueda listar, bajar, editar y republicar.
-
-Edicion de un juego existente:
-```
-Profesor -> /editar (elige el juego)
-Bot -> muestra las preguntas con [Quitar] [Pedir otra] [Cambiar] o una instruccion en texto
-Orquestador -> crea v{n+1} desde v{n} con los cambios; Validador y Probador la revisan de nuevo
-Profesor -> [Aprobar] la nueva version (el check es obligatorio tambien en cada version)
-Profesor elige: publicarla con un enlace nuevo, o reemplazar el enlace actual para sesiones nuevas
-```
-Las sesiones ya abiertas no cambian de version; las sesiones nuevas usan la version elegida. Los reportes indican siempre la version con la que se jugo.
-
-### 3.2 Juego y cierre
-
-```
-Alumno abre enlace -> escribe nombre o apodo (si aplica) -> juega
-Cada respuesta -> se guarda en el navegador (localStorage) y se envia a la API de sesion cuando hay red
-Al terminar -> el navegador envia el lote completo de respuestas pendientes (idempotente)
-El servidor corrige y guarda (alumno, pregunta, respuesta, correcta, tiempo, pistas)
-Cierre de sesion, por cualquiera de:
-   a) el profesor presiona [Cerrar] en el bot
-   b) vence la hora limite configurada
-   c) terminaron todos los alumnos esperados (si el profesor indico la cantidad)
-Al cerrar:
-   Analista -> notas, estadisticas, errores comunes, grupos
-   Reportero -> Excel + resumen
-   Bot -> envia el Excel y el resumen al mismo chat donde se creo el juego
-   Agente de refuerzo -> propone juegos de refuerzo (el profesor aprueba cada uno)
+    profe --> tg
+    tg -- "webhook" --> url
+    ninos --> url
+    panel --> url
+    url --> web
+    web -- "encola el trabajo" --> cola
+    reloj -- "revisa cierres" --> cola
+    cola --> agentes
+    cola -. "tras 2 intentos" .-> fallos
+    web --> rds
+    web --> s3
+    agentes --> rds
+    agentes --> s3
+    agentes --> transcribe
+    agentes --> claude
+    agentes -- "bitácora, QR, Excel" --> tg
 ```
 
-El chat de destino se guarda al crear el juego (`chat_id` del profesor). Si el profesor escribe desde otro chat, el reporte llega al chat que creo el juego, salvo que use `/reporte` para pedirlo de nuevo.
+### Recursos
 
-### 3.3 Reglas de sesion
+| Recurso | Configuración | Para qué |
+|---|---|---|
+| Lambda `tizapp-web` | Imagen de contenedor con Lambda Web Adapter, 2 GB, 90 s, Function URL pública | Sirve el juego, la API de sesión, el tablero y el webhook de Telegram. Responde rápido y deja lo lento en la cola |
+| Lambda `tizapp-agentes` | La misma imagen, 3 GB, 900 s, disparada por SQS de a un mensaje | Corre a los agentes, transcribe, prueba el juego con Playwright, genera el Excel y el PDF, y escribe al profesor |
+| SQS `tizapp-trabajos` | Visibilidad de 960 s, dos intentos, cola de fallos | Separa "recibir" de "trabajar": Telegram recibe su 200 al instante y el trabajo largo corre aparte |
+| EventBridge | Una regla cada minuto que deja un mensaje `reloj` en la cola | Cierra las sesiones que llegaron a su hora límite |
+| RDS PostgreSQL | `db.t4g.micro`, 20 GB, acceso público restringido por usuario y contraseña | Profesores, juegos, sesiones, respuestas y bitácora |
+| S3 `tizapp-<cuenta>` | Privado, cifrado, sin acceso público | `juegos/`, `medios/` (audios y fotos del profesor), `capturas/` del Probador, `hojas/` y `reportes/` |
+| Amazon Transcribe | Trabajo por lotes, `es-US`, audio OGG de Telegram | Voz a texto sin sumar otro proveedor ni otra clave |
+| Secrets Manager | Un secreto `tizapp/app` | Token del bot, clave de la API de Claude, contraseña de la base y secreto del webhook |
+| ECR | Repositorio `tizapp` | La imagen que usan las dos funciones |
+| CloudWatch Logs | Retención de 14 días | Registros de las dos funciones |
 
-- Un alumno que repite el mismo nombre en la misma sesion continua su intento si no ha terminado; si ya termino, se crea un nuevo intento y el reporte usa el mejor intento para la nota (decision tomada). Los demas intentos quedan en el detalle.
-- Una sesion cerrada rechaza nuevas respuestas.
-- Alumnos que empezaron y no terminaron aparecen como "sin terminar" con las respuestas parciales.
+### Por qué así
 
-## 4. Esquema del juego (game.json)
+- **Lambda con Function URL y no App Runner.** App Runner no acepta cuentas nuevas desde el 30 de abril de 2026 y, además, le quita CPU al contenedor cuando no hay una petición en curso, lo que frena el trabajo en segundo plano. La Function URL da HTTPS público sin comprar dominio, que es lo que piden el webhook de Telegram y el QR.
+- **Dos funciones con una sola imagen.** Lambda congela el proceso al responder, así que el trabajo de los agentes (minutos) no puede quedar "en segundo plano" dentro de la función web. La cola lo resuelve y de paso da reintentos. Con Lambda Web Adapter el evento de SQS llega a la aplicación como un `POST /events`: mismo código, mismo contenedor, dos formas de entrar.
+- **Sin CloudFront por ahora.** La cuenta es nueva y aún no lo tiene habilitado. El juego estático pesa poco y lo sirve la misma función; S3 queda privado y todo sale por la API.
+- **Sin Bedrock.** La cuenta no tiene acceso aprobado a los modelos de Anthropic en Bedrock; los agentes llaman a la API de Claude con el SDK oficial.
+- **RDS fuera de una VPC privada.** La función corre fuera de VPC para salir a internet sin NAT (Telegram y la API de Claude). La base queda pública con contraseña fuerte en Secrets Manager; es una decisión de evento, no de producción.
 
-Contrato central entre agentes, servidor y juego. Se valida con pydantic y JSON Schema en `server/tizapp/schema`.
+### Local y nube con el mismo código
 
-Nota: el ejemplo de abajo muestra el juego completo tal como lo generan los agentes. Al publicar, el Constructor lo separa en `game.public.json` (sin los campos `correcta`, `peso` ni `retroalimentacion_*`) y `game.key.json` (solo esos campos, indexados por id de pregunta). Ver seccion 3.4.
+| Pieza | En local (`TIZAPP_ENTORNO=local`) | En AWS |
+|---|---|---|
+| Base de datos | SQLite en `./datos/tizapp.db` | RDS PostgreSQL |
+| Archivos | Carpeta `./datos/archivos` | S3 |
+| Cola de trabajos | Tarea en segundo plano del mismo proceso | SQS y la función `tizapp-agentes` |
+| Bot | Sondeo (polling) | Webhook en la Function URL |
+| Enlace público para probar en un celular | Túnel (`cloudflared` o `ngrok`) | La Function URL |
 
-```json
-{
-  "version": 1,
-  "meta": {
-    "titulo": "Fracciones con la granja",
-    "tema": "Fracciones",
-    "subtemas": ["fraccion de un entero", "comparar fracciones"],
-    "edad": 9,
-    "idioma": "es",
-    "categoria": "evaluacion",
-    "formato": "mixto",
-    "mecanica": "carrera_respuestas",
-    "escala": { "min": 0, "max": 5, "aprueba": 3 },
-    "pide_nombre": true,
-    "tiempo_limite_seg": 900,
-    "lectura_en_voz_alta": true
-  },
-  "tema_visual": { "mascota": "oveja", "fondo": "granja", "paleta": "calida" },
-  "niveles": [
-    {
-      "id": "n1",
-      "titulo": "Partes de un entero",
-      "explicacion": "Texto corto opcional, usado en la categoria aprendizaje",
-      "preguntas": [
-        {
-          "id": "p1",
-          "subtema": "fraccion de un entero",
-          "enunciado": "Una pizza esta cortada en 4 partes iguales. Te comes 1. Que fraccion comiste?",
-          "imagen": "assets/pizza_1_4.svg",
-          "tipo": "opcion_multiple",
-          "opciones": ["1/2", "1/4", "1/3", "4/1"],
-          "correcta": 1,
-          "peso": 1,
-          "pistas": ["Cuenta en cuantas partes se corto la pizza", "El numero de abajo dice cuantas partes hay en total"],
-          "retroalimentacion_acierto": "Muy bien",
-          "retroalimentacion_error": "Recuerda: el numero de abajo es el total de partes"
-        }
-      ]
-    }
-  ],
-  "validacion": {
-    "validador": { "total": 12, "coinciden": 11, "dudosas": ["p7"] },
-    "probador": { "ok": true, "fallos": [] },
-    "aprobado_por_profesor": false,
-    "aprobado_en": null
-  }
-}
+Cada pieza está detrás de una interfaz pequeña (`Almacen`, `Cola`, `Transcriptor`) y se elige por variables de entorno. Así los dos frentes trabajan sin depender del despliegue.
+
+### Costo estimado
+
+Estimado, sin medir: menos de 5 dólares de AWS durante la semana del evento (RDS pequeña, Lambda y SQS dentro de la capa gratuita, Transcribe a 0,024 dólares por minuto de audio). El gasto que importa es el de los modelos: ver [sección 5.4](#54-modelos-y-costo).
+
+Los pasos de despliegue, verificación y apagado están en [AWS.md](AWS.md).
+
+## 4. Flujos
+
+### 4.1 Del pedido al juego publicado
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as Profesor
+    participant T as Telegram
+    participant W as tizapp-web
+    participant Q as Cola
+    participant A as tizapp-agentes
+    participant C as API de Claude
+    participant D as Base y S3
+
+    P->>T: Audio, texto o foto
+    T->>W: Webhook
+    W->>D: Guarda la solicitud
+    W->>Q: Trabajo crear_juego
+    W-->>T: 200 inmediato
+    Q->>A: Entrega el trabajo
+    A->>T: "Estoy armando tu juego" (bitácora en vivo)
+    opt Si llegó un audio
+        A->>D: Sube el audio y lo transcribe
+    end
+    A->>C: Orquestador interpreta el pedido
+    A->>C: Pedagogo escribe preguntas y pistas
+    A->>C: Validador resuelve sin ver las respuestas
+    alt No coinciden
+        A->>C: Pedagogo corrige (máximo 2 veces)
+    end
+    A->>A: Constructor arma game.json y lo valida
+    A->>D: Guarda el borrador
+    A->>A: Probador lo juega en un navegador
+    A->>T: Vista previa, advertencias y botones
+    P->>T: Aprobar
+    T->>W: Webhook
+    W->>D: Publica y crea la sesión
+    W->>T: Enlace, QR y hoja imprimible
 ```
 
-Reglas del esquema segun categoria y formato:
+El profesor ve una sola burbuja que se va actualizando: cada agente deja una línea cuando termina ("Validador: la pregunta 7 tenía dos respuestas válidas; la reescribí"). Esa bitácora sale de la tabla `ejecuciones_agentes`.
 
-| Campo | Aprendizaje | Quiz | Refuerzo | Evaluacion |
-|---|---|---|---|---|
-| Pistas | libres | limitadas | libres | desactivadas |
-| Explicaciones entre niveles | si | no | breves | no |
-| Nota guardada | no | opcional | opcional | si |
-| Nombre del alumno | opcional | opcional | si | si |
-| Tiempo limite | no | por pregunta | no | global |
+Si el pedido no trae un dato imprescindible (la edad o el tema), el Orquestador pregunta con botones en lugar de suponer. Todo lo demás lo decide solo y lo cuenta en el resumen.
 
-| Formato | Reglas |
-|---|---|
-| texto | Sin imagenes obligatorias; enunciados completos; botones grandes |
-| grafico | Imagen o escena por pregunta; enunciado corto; lectura en voz alta activada por defecto |
-| mixto | Escena grafica con enunciado completo en texto |
+Si el trabajo falla a la mitad, SQS lo vuelve a entregar y el flujo continúa desde el último paso guardado; no repite los agentes que ya terminaron.
 
-Tipos de pregunta iniciales: `opcion_multiple` y `verdadero_falso`. Segundo nivel: `arrastrar_y_soltar` y `emparejar`. El resto se agrega solo si sobra tiempo.
+### 4.2 Estados del juego
 
-Mecanicas iniciales (acotar a 2): `carrera_respuestas` y `aventura_por_niveles` (jefe final). Memoria y arrastrar quedan como extras.
+```mermaid
+stateDiagram-v2
+    [*] --> en_construccion: llega el pedido
+    en_construccion --> en_revision: Validador y Probador terminaron
+    en_construccion --> fallido: dos intentos sin lograrlo
+    en_revision --> en_construccion: el profesor pide un cambio
+    en_revision --> descartado: el profesor lo descarta
+    en_revision --> publicado: el profesor aprueba
+    publicado --> cerrado: cierre manual, hora límite o terminaron todos
+    cerrado --> [*]
+    fallido --> [*]
+    descartado --> [*]
+```
+
+Solo un juego `publicado` acepta alumnos. La vista previa usa un token aparte y no registra resultados. El versionado y la vigencia de los juegos quedaron diseñados para después del evento: [DESPUES_DEL_EVENTO.md](DESPUES_DEL_EVENTO.md).
+
+### 4.3 Juego, cierre, reporte y refuerzo
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor N as Niños
+    actor P as Profesor
+    participant J as Juego web
+    participant W as tizapp-web
+    participant A as tizapp-agentes
+    participant C as API de Claude
+    participant T as Telegram
+
+    N->>J: Abren el enlace o el QR
+    J->>W: Nombre o apodo
+    loop Cada pregunta
+        J->>W: Respuesta
+        W-->>J: Acierto o error (según la categoría)
+    end
+    J->>W: Lote final con todas las respuestas
+    W->>T: Tablero en vivo "7 de 12 terminaron"
+    P->>T: Cerrar (o vence la hora límite)
+    W->>A: Trabajo cerrar_sesion
+    A->>A: Notas con código determinista
+    A->>C: Analista agrupa errores y recomienda
+    A->>T: Excel y resumen
+    A->>C: Refuerzo arma un juego por grupo
+    A->>T: "Propongo un refuerzo para Sofía y Mateo"
+    P->>T: Aprobar refuerzo
+    A->>T: Enlace y QR del refuerzo
+```
+
+El juego de refuerzo pasa por el mismo camino que cualquier juego: Pedagogo, Validador, Constructor y Probador. Lo único que cambia es la entrada: en vez del pedido del profesor recibe los errores reales del grupo.
+
+### 4.4 Reglas de sesión
+
+- El navegador guarda cada respuesta en `localStorage` y la envía cuando hay red. Al terminar manda el lote completo; el envío es idempotente por intento y pregunta.
+- Si un alumno repite el mismo nombre y no había terminado, continúa. Si ya había terminado, se crea otro intento y la nota usa el mejor.
+- Una sesión cerrada rechaza respuestas nuevas. Quien empezó y no terminó aparece como "sin terminar" con lo que alcanzó a responder.
+- La sesión se cierra por cualquiera de tres caminos: el profesor toca Cerrar, vence la hora límite o terminaron todos los alumnos esperados.
 
 ## 5. Agentes
 
-Cada agente es una funcion con un prompt de sistema, un conjunto de herramientas y una salida con esquema JSON estricto. La salida de uno es la entrada del siguiente. Cuando un agente falla la validacion, el orquestador lo reintenta con el error como contexto (maximo 2 veces) y, si persiste, avisa al profesor en lugar de continuar.
+### 5.1 Quién hace qué
 
-| Agente | Entrada | Herramientas | Salida |
+| Agente | Recibe | Decide y hace | Entrega |
 |---|---|---|---|
-| Orquestador | Mensaje del profesor, historial | `preguntar_al_profesor`, `llamar_agente`, `guardar_estado` | Solicitud normalizada y estado del flujo |
-| Pedagogo | Solicitud | Ninguna (razonamiento) | Objetivos y preguntas en JSON |
-| Validador | Preguntas sin la respuesta correcta | Ninguna; opcional calculadora | Respuesta propia por pregunta y marca de coincidencia o duda |
-| Disenador | Preguntas, categoria, formato | Catalogo de mecanicas | Mecanica, niveles, reglas |
-| Artista | Disenio, formato | Banco de SVG, plantillas, opcional generacion de imagenes | Lista de assets |
-| Constructor | Todo lo anterior | `validar_esquema`, `publicar_borrador`, `publicar_final`, `generar_qr` | `game.json` y enlaces |
-| Probador | Enlace de vista previa | Playwright para Python (`abrir`, `hacer_clic`, `leer_pantalla`, `capturar`) | Informe de fallos y capturas |
-| Tutor en el juego | Pregunta y respuesta del nino | Ninguna | Pista del nivel siguiente (se precalcula en el JSON para evitar latencia) |
-| Analista | Respuestas de la sesion | Consultas a la base de datos | Notas, errores comunes, grupos |
-| Agente de refuerzo | Informe del Analista | Mismos del Pedagogo y Constructor | Borradores de juegos de refuerzo por grupo |
-| Reportero | Informe del Analista | `generar_excel`, `enviar_telegram` | Archivo xlsx y mensaje |
+| Orquestador | El mensaje del profesor: texto, transcripción o foto | Qué tema, edad, categoría, modo y duración pidió; si falta algo imprescindible, pregunta | Solicitud normalizada |
+| Pedagogo | La solicitud, o los errores de un grupo si es refuerzo | Objetivos, preguntas, opciones, pistas e ilustraciones adecuadas a la edad | Preguntas con respuesta |
+| Validador | Las preguntas sin la respuesta marcada | Resuelve cada una por su cuenta; compara; marca las ambiguas o mal planteadas | Coincidencias y dudas |
+| Constructor | Preguntas validadas | Reparte en niveles, elige mascota y escenario, arma el `game.json`, lo valida contra el contrato y publica el borrador | Juego en borrador |
+| Probador | El enlace de vista previa | Abre un navegador, juega el juego completo intentando ganar y perder, toma capturas | Informe de fallos |
+| Analista | Las respuestas de la sesión y las notas ya calculadas | Detecta patrones de error, agrupa alumnos, redacta la recomendación para cada uno y el resumen | Análisis y texto del reporte |
+| Refuerzo | El análisis | Define un objetivo de refuerzo por grupo y lanza de nuevo el flujo de creación | Borradores de refuerzo |
 
-Decisiones de diseno de los agentes:
-- Validador independiente: no recibe la respuesta del Pedagogo; resuelve y se compara. Reduce el sesgo de confirmacion.
-- Las pistas se generan durante la creacion y viajan en el JSON; el Tutor no hace llamadas al LLM durante el juego, asi el juego es rapido, barato y funciona con mala conexion. (Decision abierta: tutor en vivo como extra para preguntas abiertas.)
-- Las notas se calculan con codigo determinista, no con el LLM. El LLM solo interpreta patrones de error y redacta recomendaciones.
-- Modelo: Claude para razonamiento y salida estructurada; un modelo mas pequeno para tareas simples (inferir categoria, redactar mensajes). Decision abierta.
+Dos tareas son código y no agentes, a propósito: el cálculo de notas y la construcción del Excel. Un número que el profesor va a pasar a su planilla no puede depender de un modelo.
 
-## 6. Calculo de notas
+Frente a la propuesta inicial, el Diseñador y el Artista se integran en el Constructor (hay una mecánica y las ilustraciones se describen con datos), el Reportero pasa a ser una herramienta del Analista y el Tutor en vivo sigue para después: las pistas van precalculadas en el JSON.
 
-- Porcentaje = suma de pesos de respuestas correctas / suma de pesos de preguntas.
-- Nota = min + porcentaje * (max - min), redondeada a un decimal. Escala por defecto 0.0 a 5.0, aprueba en 3.0.
-- Estados: `aprobado`, `en_riesgo` (entre 80 % y 100 % de la nota minima de aprobacion), `no_aprobado`, `sin_terminar`.
-- La categoria aprendizaje no genera nota; el reporte muestra participacion y dominio por subtema.
-- Pistas usadas: en quiz y refuerzo pueden restar un porcentaje configurable; en evaluacion no hay pistas.
-- La nota es una ayuda; el profesor decide la calificacion final.
+### 5.2 Coordinación
 
-## 7. Reporte en Excel
+```mermaid
+flowchart TD
+    pedido["Pedido del profesor<br/>voz, texto o foto"] --> orq["Orquestador"]
+    orq -- "falta la edad o el tema" --> pregunta["Pregunta con botones"]
+    pregunta --> orq
+    orq --> ped["Pedagogo"]
+    ped --> val["Validador<br/>resuelve a ciegas"]
+    val -- "no coincide<br/>(máximo 2 veces)" --> ped
+    val -- "coincide o queda marcada" --> con["Constructor"]
+    con --> contrato{"¿Cumple el<br/>contrato?"}
+    contrato -- "no" --> con
+    contrato -- "sí" --> pro["Probador<br/>juega en un navegador"]
+    pro -- "objeta una pregunta<br/>(una vez)" --> ped
+    pro -- "sin fallos" --> revision["Vista previa al profesor"]
+    revision -- "pide un cambio" --> ped
+    revision -- "aprueba" --> publicado["Publicado: enlace, QR y hoja"]
+    publicado --> cierre["Cierre de la sesión"]
+    cierre --> notas["Notas<br/>(código)"]
+    notas --> ana["Analista"]
+    ana --> excel["Excel y resumen<br/>(código)"]
+    ana --> ref["Refuerzo"]
+    ref -- "un juego por grupo" --> ped
+```
 
-Generado con openpyxl en memoria y enviado como documento de Telegram con nombre `Reporte_<tema>_<fecha>.xlsx`.
+Reglas del flujo:
 
-| Hoja | Columnas |
+- El orden lo lleva el código; cada agente decide dentro de su paso. Si un agente falla la validación, se le devuelve el error y reintenta, máximo dos veces. Si persiste, el profesor recibe un aviso claro en lugar de un juego dudoso.
+- El Validador no ve la respuesta del Pedagogo. Resolver a ciegas y comparar evita que confirme lo que le dijeron.
+- El Probador es el único que maneja herramientas en ciclo (mirar la pantalla, tocar, escribir, informar). Tiene tope de pasos y de tiempo; si no logra terminar, o no hay modelo, un recorrido fijo en el mismo navegador comprueba que el juego se pueda jugar hasta el final. Si objeta una pregunta, vuelve al Pedagogo una sola vez.
+- Cada paso deja su resultado en el almacén (`solicitudes/<id>/<paso>.json`). Si el trabajo se corta y la cola lo vuelve a entregar, continúa desde el último paso guardado en lugar de repetir llamadas al modelo.
+- Al Analista no le llegan los nombres de los niños: van como "Alumno 1", "Alumno 2" y el código los vuelve a poner en el reporte.
+- Cada ejecución guarda entrada, salida, duración y resultado en `ejecuciones_agentes`. De ahí salen la bitácora del chat y el material para el video.
+
+### 5.3 Notas para quien programe los agentes
+
+Los agentes usan el SDK oficial de Anthropic para Python. Cuatro cosas que evitan errores con los modelos actuales:
+
+- **Salida estructurada con `client.messages.parse(...)`** y un modelo de pydantic en `output_format`. La respuesta llega validada en `response.parsed_output`. Los tipos están en `server/tizapp/agents/esquemas.py`, con todos los campos obligatorios y sin límites numéricos; los límites del contrato los aplica el Constructor en código.
+- **No se puede forzar una herramienta** (`tool_choice` de tipo `any` o `tool` devuelve 400 en Claude Opus 5.5). Para obtener JSON se usa la salida estructurada; para el Probador, `tool_choice` automático y la instrucción en el mensaje.
+- **No se envía `temperature`, `top_p` ni `top_k`**, ni se rellena el turno del asistente. La profundidad se gradúa con `output_config={"effort": ...}`; el razonamiento es adaptativo y no se configura.
+- **Antes de leer el contenido, revisar `stop_reason`.** Si es `refusal` o `max_tokens`, el paso se trata como fallido y entra al reintento.
+
+La foto del libro se envía como bloque de imagen en base64 junto al texto; no hace falta otro servicio de lectura. El Probador usa el ciclo de herramientas del SDK (`client.beta.messages.tool_runner` con funciones decoradas con `@beta_tool`).
+
+### 5.4 Modelos y costo
+
+Propuesta: `claude-opus-5-5` en todos los agentes, con el identificador en la variable `TIZAPP_MODELO` para cambiarlo sin tocar código. Con precios de lista (4 dólares por millón de tokens de entrada y 20 por millón de salida), un juego completo debería costar menos de un dólar; es un estimado que se reemplaza por la medición real del primer día. El equipo fija el tope de gasto con ese dato.
+
+Cada llamada guarda sus tokens (`response.usage`) en `ejecuciones_agentes`, así el costo por juego se consulta con una suma.
+
+## 6. Contrato del juego
+
+`game.json` es lo que une a los dos frentes. Está definido en [`contrato/game.schema.json`](../contrato/game.schema.json), con dos juegos de ejemplo y un verificador:
+
+```bash
+pip install jsonschema
+python contrato/verificar.py
+```
+
+| Archivo | Quién lo usa |
 |---|---|
-| Resumen | Titulo, tema, categoria, formato, fecha, alumnos, completaron, promedio, maxima, minima, porcentaje de aprobacion, tiempo promedio |
-| Notas | Alumno, aciertos, errores, porcentaje, nota, estado, tiempo total, pistas usadas |
-| Detalle por pregunta | Alumno, id de pregunta, subtema, respuesta dada, correcta, tiempo, pistas |
-| Analisis por tema | Subtema, preguntas, porcentaje de acierto, preguntas mas falladas con la respuesta incorrecta mas elegida |
-| Recomendaciones | Alumno o grupo, subtema debil, causa probable, accion sugerida, juego de refuerzo propuesto |
+| `*.game.json` | Lo producen los agentes; es el juego completo, con respuestas |
+| `*.public.json` | Lo recibe el navegador: sin `correcta`, `peso` ni retroalimentaciones; en evaluación tampoco lleva pistas |
+| `*.key.json` | Solo el servidor: respuesta, peso y retroalimentación por pregunta |
 
-Formato: encabezados con color, columnas autoajustadas, notas con formato condicional (rojo bajo la aprobacion), fila de promedio en Notas con formulas de Excel (`PROMEDIO`) para que el profesor pueda editar y recalcular. Hojas con datos en bruto y sin celdas combinadas para facilitar filtros.
+Lo que construye la versión del evento, dentro de lo que el contrato permite:
 
-Mensaje que acompana al archivo (texto corto): promedio, cuantos aprobaron, el subtema mas debil, y los alumnos en riesgo. Audio opcional.
-
-## 8. Modelo de datos (PostgreSQL)
-
-```
-profesores(id, telegram_user_id, nombre, creado_en)
-chats(id, profesor_id, telegram_chat_id)
-
-juegos(id, profesor_id, chat_id, titulo, tema, categoria, formato, edad,
-       estado, version_actual, creado_en)
-juegos_versiones(id, juego_id, n, ruta_publica_s3, ruta_privada_s3, hash,
-                 aprobado_en, vigente_hasta, bajado_en, creado_en)
-sesiones(id, juego_id, version_id, codigo, estado, abre_en, cierra_en, esperados, cerrada_por)
-alumnos(id, sesion_id, nombre, creado_en)            -- sin correo ni telefono
-intentos(id, alumno_id, inicio, fin, completo)
-respuestas(id, intento_id, pregunta_id, subtema, respuesta, correcta, tiempo_ms, pistas)
-
-reportes(id, sesion_id, archivo_url, enviado_en)
-refuerzos(id, sesion_id, grupo, juego_id, estado)
-ejecuciones_agentes(id, solicitud_id, agente, entrada, salida, ok, duracion_ms)   -- trazabilidad para el video y la descripcion
-```
-
-Politicas: acceso de alumnos solo mediante la API del servidor con el codigo de sesion; las credenciales de la base de datos y de AWS nunca llegan al navegador; los datos de alumnos se pueden borrar por sesion con un comando del profesor.
-
-## 9. API del servidor
-
-| Metodo y ruta | Quien | Funcion |
+| Campo | Versión del evento | Definido para después |
 |---|---|---|
-| POST /telegram/webhook | Telegram | Recibe mensajes y botones |
-| GET /g/:codigo | Alumno | Entrega la pagina del juego y su JSON si la sesion esta abierta |
-| GET /preview/:token | Profesor | Vista previa sin registrar resultados |
-| POST /api/sesion/:codigo/alumno | Alumno | Registra nombre o apodo, devuelve id de intento |
-| POST /api/sesion/:codigo/respuesta | Alumno | Guarda una respuesta (idempotente por intento y pregunta); responde acierto y retroalimentacion si la categoria lo permite |
-| POST /api/sesion/:codigo/lote | Alumno | Recibe todas las respuestas guardadas en el navegador y marca el intento como completo |
-| GET /api/sesion/:codigo/estado | Profesor y bot | Participantes y progreso |
-| POST /api/sesion/:codigo/cerrar | Bot | Cierra y dispara el reporte |
+| `categoria` | `evaluacion`, `refuerzo` | `aprendizaje`, `quiz` |
+| `formato` | `mixto` | `texto`, `grafico` |
+| `mecanica` | `aventura_por_niveles` | `carrera_respuestas` |
+| `modo` | `individual`, `salon` | |
+| `tipo` de pregunta | `opcion_multiple`, `verdadero_falso` | arrastrar y emparejar |
 
-Decision tomada: el juego del alumno solo es una guia de presentacion. Nunca resuelve ni corrige por si solo: las respuestas correctas no viajan al navegador en ninguna categoria, y toda correccion, retroalimentacion y nota se calcula en el servidor. Las pistas si viajan precalculadas en el JSON, pero no revelan la respuesta.
+Comportamiento por categoría:
 
-Respaldo ante fallos de red (decision tomada): el navegador guarda cada respuesta en localStorage (o sessionStorage) y las envia al servidor; al terminar el juego envia el lote completo. Si la conexion falla durante el juego, el nino puede continuar y no se pierde nada; el servidor aplica la misma correccion al recibir el lote. Consecuencia: la retroalimentacion de acierto o error en pantalla solo aparece cuando el servidor alcanza a responder; en evaluacion no se muestra durante el juego.
+| | Evaluación | Refuerzo |
+|---|---|---|
+| Pistas | No | Sí, de la más general a la más concreta |
+| Explicación antes del nivel | No | Sí |
+| Acierto o error en pantalla | Al final | En cada pregunta |
+| Nota guardada | Sí | Sí, para comparar con la evaluación |
+| Tiempo límite | Global | No |
 
-## 10. Comandos y botones de Telegram
+## 7. Juego del alumno
 
-| Interaccion | Accion |
+Página estática (HTML, CSS y JavaScript sin framework) que la función web sirve en `/g/{codigo}`. Carga el JSON público y lo dibuja.
+
+- **Mecánica.** Aventura por niveles: la mascota avanza por un camino del escenario; cada respuesta la mueve; el último nivel es el reto final.
+- **Ilustraciones con datos.** El agente no adjunta imágenes: describe el dibujo (`fraccion`, `conjunto`, `recta`) y el juego lo pinta en SVG. Así la ilustración siempre coincide con la pregunta y no hay archivos que descargar. Mascotas y escenarios sí son un banco pequeño de SVG en `player/assets`.
+- **Lectura en voz alta.** Con la voz del propio navegador (`speechSynthesis`); no cuesta ni viaja al servidor.
+- **Mala conexión.** Las respuestas se guardan en el teléfono y se envían cuando vuelve la red.
+- **Modo salón.** Para escuelas donde los niños no tienen celular: una sola pantalla (el teléfono del profesor, un portátil o un televisor), el salón se divide en equipos y el juego reparte los turnos. El reporte sale por equipo.
+- **Hoja imprimible.** La misma actividad en una página lista para imprimir o fotocopiar, con espacio para el nombre. El servidor la genera como PDF con el navegador que ya usa el Probador. La clave de respuestas va aparte y solo al profesor.
+
+Meta de peso: menos de 200 KB en total para que abra en un celular de gama baja con datos móviles.
+
+## 8. Notas y reporte
+
+### Cálculo
+
+- Porcentaje = suma de pesos de las respuestas correctas / suma de pesos de las preguntas.
+- Nota = mínimo + porcentaje × (máximo − mínimo), redondeada a un decimal. Por defecto de 0,0 a 5,0, con aprobación en 3,0. El profesor puede cambiar la escala.
+- Estados: `aprobado`, `en_riesgo` (nota entre el 80 % y el 100 % de la nota de aprobación; con la escala por defecto, de 2,4 a 2,9), `no_aprobado`, `sin_terminar`.
+- La nota es una ayuda. El profesor decide la calificación final.
+
+### Excel
+
+Generado con openpyxl y enviado como documento al mismo chat donde se pidió el juego, con el nombre `Reporte_<tema>_<fecha>.xlsx`.
+
+| Hoja | Contenido |
 |---|---|
-| Mensaje de voz o texto | Crea una solicitud de juego |
-| Botones de categoria y formato | Se muestran si el mensaje no los especifica |
-| [Aprobar] [Editar] [Rechazar] | Tras la vista previa |
-| Editar | Lista las preguntas con boton [Quitar] y [Pedir otra]; el profesor tambien puede escribir una instruccion ("hazla mas facil") |
-| /sesiones | Lista sesiones abiertas y progreso |
-| /cerrar | Cierra una sesion y envia el reporte |
-| /reporte | Reenvia el Excel de una sesion |
-| /borrar | Borra los datos de alumnos de una sesion |
-| /juegos | Lista los juegos del profesor con estado y vigencia |
-| /bajar | Baja un juego: el enlace deja de funcionar y los archivos se conservan |
-| /extender | Amplia la vigencia de un juego |
-| /republicar | Vuelve a publicar un juego bajado o vencido |
-| /editar | Crea una version nueva de un juego para modificarlo (con nueva aprobacion) |
-| [Aprobar refuerzo] | Publica un juego de refuerzo propuesto |
+| Resumen | Título, tema, categoría, fecha, participantes, cuántos terminaron, promedio, máxima, mínima, porcentaje de aprobación, tiempo promedio |
+| Notas | Una fila por alumno o equipo: aciertos, errores, porcentaje, nota, estado, tiempo |
+| Detalle | Una fila por alumno y pregunta: subtema, respuesta dada, si fue correcta, tiempo, pistas usadas |
+| Análisis por tema | Acierto por subtema; preguntas más falladas y la opción equivocada más elegida |
+| Recomendaciones | Por alumno o grupo: qué le cuesta, causa probable, qué hacer en clase y el refuerzo propuesto |
 
-## 11. Seguridad y privacidad
+Encabezados con color, formato condicional en las notas por debajo de la aprobación, fórmulas de promedio para que el profesor pueda editar y recalcular, y hojas sin celdas combinadas para poder filtrar.
 
-- Secretos solo en variables de entorno; `.env` fuera del repositorio.
-- El bot responde solo a profesores registrados (el primer mensaje registra al profesor; opcional, lista de usuarios permitidos para la demo).
-- Codigos de sesion aleatorios y no adivinables; tokens de vista previa de un solo uso.
-- Limite de peticiones por IP en la API de alumnos.
-- Datos de alumnos minimos; el profesor puede borrarlos.
-- Contenido generado por IA: filtro basico de seguridad y revision obligatoria del profesor.
-- Cumplimiento: al ser datos de menores, el profesor debe tener autorizacion de la institucion; se indica en la descripcion del proyecto.
+Junto al archivo llega un resumen corto en texto: promedio, cuántos aprobaron, el subtema más débil y los alumnos en riesgo.
 
-## 12. Despliegue
+## 9. Modelo de datos
 
-- Un contenedor con el servidor FastAPI y Playwright en AWS App Runner (o ECS Fargate si App Runner limita el Probador), que sirve la API y el bot por webhook.
-- Juegos publicados (HTML, JS, JSON publico y recursos) en S3 con CloudFront por delante; respuestas correctas y reportes en una ruta privada de S3. Detalle en la seccion 3.4.
-- PostgreSQL en Amazon RDS (instancia pequena para la demo).
-- Claves en AWS Secrets Manager; `.env` solo en local.
-- Supuesto a confirmar: se reemplaza Supabase por RDS para quedar todo en AWS.
-- Dominio o URL publica configurada en `PUBLIC_BASE_URL`; necesaria para el webhook de Telegram y para los enlaces y QR.
-- Para desarrollo local: modo polling del bot y tunel (por ejemplo cloudflared o ngrok) para probar el juego en un celular.
-- Decision abierta: si el Probador pesa demasiado en el contenedor, ejecutarlo en un servicio aparte o en la maquina del equipo durante la demo.
+```mermaid
+erDiagram
+    PROFESORES ||--o{ SOLICITUDES : hace
+    PROFESORES ||--o{ JUEGOS : tiene
+    SOLICITUDES ||--o| JUEGOS : produce
+    SOLICITUDES ||--o{ EJECUCIONES_AGENTES : registra
+    JUEGOS ||--o{ SESIONES : abre
+    SESIONES ||--o{ PARTICIPANTES : recibe
+    PARTICIPANTES ||--o{ INTENTOS : juega
+    INTENTOS ||--o{ RESPUESTAS : contiene
+    SESIONES ||--o| REPORTES : genera
+    SESIONES ||--o{ REFUERZOS : origina
+    REFUERZOS }o--|| JUEGOS : apunta
+
+    PROFESORES {
+        int id PK
+        bigint telegram_user_id
+        bigint telegram_chat_id
+        string nombre
+    }
+    SOLICITUDES {
+        int id PK
+        int profesor_id FK
+        string origen
+        string texto
+        string ruta_medio
+        string estado
+        string paso_actual
+    }
+    JUEGOS {
+        int id PK
+        int profesor_id FK
+        int solicitud_id FK
+        string titulo
+        string categoria
+        string modo
+        string estado
+        string ruta_s3
+        string token_vista_previa
+    }
+    SESIONES {
+        int id PK
+        int juego_id FK
+        string codigo
+        string token_tablero
+        string estado
+        datetime cierra_en
+        int esperados
+        string cerrada_por
+    }
+    PARTICIPANTES {
+        int id PK
+        int sesion_id FK
+        string nombre
+        string tipo
+    }
+    INTENTOS {
+        int id PK
+        int participante_id FK
+        datetime inicio
+        datetime fin
+        bool completo
+    }
+    RESPUESTAS {
+        int id PK
+        int intento_id FK
+        string pregunta_id
+        string subtema
+        int respuesta
+        bool correcta
+        int tiempo_ms
+        int pistas
+    }
+    REPORTES {
+        int id PK
+        int sesion_id FK
+        string ruta_s3
+        datetime enviado_en
+    }
+    REFUERZOS {
+        int id PK
+        int sesion_id FK
+        int juego_id FK
+        string grupo
+        string estado
+    }
+    EJECUCIONES_AGENTES {
+        int id PK
+        int solicitud_id FK
+        string agente
+        string resumen
+        bool ok
+        int duracion_ms
+        int tokens_entrada
+        int tokens_salida
+    }
+```
+
+`participantes.tipo` es `alumno` o `equipo` (modo salón). No se guarda correo, teléfono ni ningún otro dato de los niños. El profesor puede borrar los datos de una sesión con `/borrar`.
+
+## 10. API del servidor
+
+| Método y ruta | Quién | Qué hace |
+|---|---|---|
+| `POST /telegram/webhook` | Telegram | Recibe mensajes y botones. Valida el encabezado secreto, guarda, encola y responde 200 |
+| `POST /events` | SQS, por Lambda Web Adapter | Entrada de la función `tizapp-agentes`: ejecuta el trabajo de la cola |
+| `GET /g/{codigo}` | Alumno | Página del juego |
+| `GET /api/sesion/{codigo}/juego` | Alumno | JSON público del juego; 410 si la sesión está cerrada |
+| `POST /api/sesion/{codigo}/participante` | Alumno | Registra nombre, apodo o equipos; devuelve el intento |
+| `POST /api/sesion/{codigo}/respuesta` | Alumno | Guarda una respuesta y devuelve acierto y retroalimentación si la categoría lo permite |
+| `POST /api/sesion/{codigo}/lote` | Alumno | Recibe las respuestas guardadas en el teléfono y marca el intento como completo |
+| `GET /vista/{token}` | Profesor y Probador | Vista previa; no registra resultados |
+| `GET /api/vista/{token}/juego` y `POST /api/vista/{token}/respuesta` | Vista previa | El juego y la corrección de cada respuesta, sin guardar nada |
+| `GET /hoja/{codigo}` y `GET /hoja/{codigo}.pdf` | Profesor | Hoja imprimible: la página y su PDF |
+| `GET /qr/{codigo}.png` | Profesor | Código QR con el enlace del juego |
+| `GET /` | Alumno | Página para escribir el código a mano |
+| `GET /api/tablero/{token}` | Bot y panel de Deska | Avance de la sesión: quién terminó y cuánto falta. Solo lectura |
+| `GET /healthz` | Lambda Web Adapter | Comprobación de arranque |
+
+Los códigos de sesión y los tokens son aleatorios y no adivinables. El tablero usa un token distinto del código que ven los niños.
+
+## 11. Telegram
+
+| Interacción | Qué pasa |
+|---|---|
+| Mensaje de voz, texto o foto | Crea una solicitud de juego |
+| Botones de edad, tema o modo | Solo aparecen si el pedido no trae el dato |
+| Burbuja de bitácora | Se actualiza con lo que hace cada agente |
+| `Aprobar` · `Cambiar algo` · `Descartar` | Tras la vista previa. "Cambiar algo" recibe una instrucción libre ("hazla más fácil", "quita la 4") |
+| Tablero en vivo | Una burbuja que se actualiza: quién va, quién terminó |
+| `Cerrar` o `/cerrar` | Cierra la sesión y dispara el reporte |
+| `Aprobar refuerzo` | Publica el juego de refuerzo propuesto |
+| `/reporte` | Reenvía el Excel |
+| `/tablero` | Entrega el código para el panel de Deska |
+| `/borrar` | Borra los datos de los alumnos de una sesión |
+
+## 12. Seguridad y privacidad
+
+- Secretos solo en Secrets Manager y, en local, en un `.env` que no se sube. El repositorio trae `.env.example`.
+- El webhook valida el encabezado `X-Telegram-Bot-Api-Secret-Token`.
+- Para la demostración el bot atiende a una lista de profesores permitidos.
+- Datos de menores: solo un nombre o apodo y sus respuestas. El profesor los puede borrar. En la demostración y el video se usan nombres ficticios.
+- La foto del libro se usa para entender el tema y escribir preguntas propias; no se reproduce la página.
+- Lo que genera un modelo puede tener errores: por eso existen el Validador, el Probador y la aprobación del profesor.
+- No se prometen mejoras de aprendizaje comprobadas. El diseño mantiene al profesor en el centro.
 
 ## 13. Pruebas
 
-| Nivel | Que | Como |
+| Nivel | Qué se prueba | Cómo |
 |---|---|---|
-| Esquema | game.json valido e invalido | Pruebas unitarias con ejemplos |
-| Notas | Calculo de nota, estados y escala | Pruebas unitarias con casos limite |
+| Contrato | Juegos válidos e inválidos | `python contrato/verificar.py` y casos negativos |
+| Notas | Cálculo, estados y escala | Pruebas unitarias con casos límite |
 | Excel | Hojas y columnas esperadas | Generar y reabrir con openpyxl |
-| Agentes | Salida cumple esquema y preguntas correctas | Conjunto fijo de 5 temas y edades; revision manual |
-| Juego | Corre en celular de gama baja | Prueba manual con un telefono real y estrangulamiento de red |
-| Extremo a extremo | Audio a Excel | Guion de demo ejecutado de principio a fin antes de grabar |
+| Agentes | La salida cumple el contrato y las preguntas son correctas | Cinco pedidos fijos de temas y edades distintos, con revisión humana |
+| Juego | Corre en un celular de gama baja | Teléfono real y red limitada |
+| Extremo a extremo | Del audio al Excel y al refuerzo | El guion de [DEMO.md](DEMO.md) completo, dos veces seguidas, antes de grabar |
 
-Caso fijo de demo (candidato): "Manana ensenio fracciones a ninios de 9 anios, quiero una evaluacion, formato mixto", con 3 alumnos que juegan, uno que falla comparar fracciones, cierre y Excel.
+## 14. Decisiones
 
-## 14. Plan de construccion (2 personas, 3 dias)
-
-El reparto de personas lo define el usuario despues del aval. Los paquetes estan pensados para trabajar en paralelo con un contrato claro (el esquema de game.json y la API).
-
-### Paquetes de trabajo
-
-| Id | Paquete | Depende de | Prioridad |
-|---|---|---|---|
-| P0 | Repositorio, esquema `game.json`, ejemplos de juego, variables de entorno | Aval | Minimo |
-| P1 | Bot de Telegram: texto, audio, botones, envio de archivos | P0 | Minimo |
-| P2 | Agentes de creacion: Orquestador, Pedagogo, Validador, Disenador, Constructor | P0 | Minimo |
-| P3 | Juego del alumno: 2 mecanicas, 3 formatos, 4 categorias como configuracion | P0 | Minimo |
-| P4 | API de sesion y base de datos | P0 | Minimo |
-| P5 | Aprobacion del profesor: vista previa, botones, estados del juego | P1, P2, P3 | Minimo |
-| P6 | Cierre de sesion, calculo de notas y Excel enviado al chat | P4 | Minimo |
-| P7 | Probador con Playwright (Python) | P3 | Minimo |
-| P8 | Artista y recursos graficos para el formato grafico | P3 | Minimo |
-| P9 | Analista, recomendaciones y agente de refuerzo | P6 | Segundo nivel |
-| P10 | Pistas progresivas precalculadas y lectura en voz alta (el tutor en vivo es de la v2.0) | P3 | Segundo nivel |
-| P11 | Edicion de preguntas desde Telegram | P5 | Segundo nivel |
-| P12 | Despliegue, pruebas extremo a extremo, video y descripcion | todos | Minimo |
-| P13 | Extras (foto de guia, adaptativo, cooperativo, familias) | todos | Si sobra tiempo |
-
-### Propuesta de division en dos frentes (para confirmar)
-
-- Frente A, "creacion": P1, P2, P5, P7, P11. Todo lo que ocurre entre el profesor y el juego aprobado.
-- Frente B, "juego y datos": P3, P4, P6, P8, P10. Todo lo que ocurre entre el nino, el dato y el reporte.
-- Compartido: P0 al inicio (esquema, juntos), P9, P12.
-
-### Cronograma tentativo
-
-| Momento | Objetivo |
-|---|---|
-| Jueves tarde | P0 listo; esqueleto del bot que responde; juego que carga un JSON de ejemplo; tabla de respuestas |
-| Viernes manana | Creacion completa hasta el borrador; juego jugable con 1 mecanica y 3 formatos |
-| Viernes tarde | Aprobacion del profesor, publicacion, enlace y QR; guardado de respuestas |
-| Viernes noche | Cierre, notas y Excel en el chat; Probador |
-| Sabado madrugada | Pruebas extremo a extremo, segunda mecanica, refuerzo si hay tiempo |
-| Sabado hasta 10:00 | Congelar codigo, grabar video, escribir descripcion |
-| Sabado 12:00 | Entrega |
-
-Regla de recorte, en este orden: extras (P13), edicion desde Telegram (P11), tutor (P10), refuerzo (P9), segunda mecanica. No se recortan: aprobacion del profesor, Validador, Excel al cierre.
-
-## 15. Decisiones abiertas para la revision
-
-Estado tras la revision del equipo (10 de diciembre de 2026):
-
-| # | Decision | Estado |
+| # | Decisión | Estado |
 |---|---|---|
-| 1 | Stack | Resuelta: Python (FastAPI) y AWS. Pendiente de confirmar el supuesto de RDS en lugar de Supabase y App Runner o Fargate |
-| 2 | Mecanicas iniciales | Resuelta: `carrera_respuestas` y `aventura_por_niveles` |
-| 3 | Formato grafico | Resuelta: banco reservado de SVG e imagenes para la demo; generar con IA solo cuando sea necesario |
-| 4 | Intento repetido | Resuelta: cuenta el mejor intento |
-| 5 | Respuestas y fallos de red | Resuelta: el servidor corrige siempre; el navegador guarda las respuestas en local o sesion y envia el lote al final |
-| 6 | Pistas y tutor | Resuelta: pistas precalculadas en la v1; tutor en vivo en la v2.0 |
-| 7 | Cierre automatico | Resuelta: hora limite configurable y cantidad de alumnos esperados opcional |
-| 8 | Idioma | Resuelta: solo espanol |
-| 9 | Modelo y tope de gasto | Pendiente: definir primero que IA se usa y luego fijar el tope |
-| 10 | Integracion con Deska | Pendiente: se evalua cuando sea posible |
-| 11 | Licencia | Resuelta: MIT |
-
-Abiertas ademas:
-- Whisper de OpenAI o Amazon Transcribe para la voz.
-- Vigencia por defecto del juego (propuesta: 7 dias) y opciones que se ofrecen al profesor.
-- Por cuanto tiempo se conservan en S3 los juegos bajados o vencidos (propuesta: 180 dias con regla de ciclo de vida de S3, o indefinido si el costo es bajo).
-- Al editar, si se reemplaza el enlace actual o siempre se crea uno nuevo (propuesta: el profesor elige).
+| 1 | Python con FastAPI y AWS | Resuelta por el equipo el 10 de diciembre |
+| 2 | Solo español | Resuelta |
+| 3 | El servidor corrige siempre; el navegador guarda y reenvía | Resuelta |
+| 4 | Cuenta el mejor intento | Resuelta |
+| 5 | Pistas precalculadas; tutor en vivo para después | Resuelta |
+| 6 | Licencia MIT | Resuelta |
+| 7 | Cuenta personal de AWS, `us-east-1`, Lambda con Function URL, SQS, RDS y S3 | Resuelta el 11 de diciembre |
+| 8 | Recorte de alcance: una mecánica, formato mixto, evaluación y refuerzo | Propuesta |
+| 9 | El refuerzo sube a imprescindible; versionado, vigencia y edición por comandos bajan a después del evento | Propuesta |
+| 10 | Siete agentes; notas y Excel como código | Propuesta |
+| 11 | Ilustraciones descritas con datos y dibujadas en SVG, en lugar de un banco de imágenes por pregunta | Propuesta |
+| 12 | Modo salón, entrada por foto, hoja imprimible y tablero en vivo | Propuesta |
+| 13 | Voz con Amazon Transcribe; Whisper como alternativa detrás de la misma interfaz | Propuesta |
+| 14 | `claude-opus-5-5` configurable por variable; tope de gasto tras medir el primer día | Propuesta |
+| 15 | Panel de Deska "Tablero del profe" | Propuesta, ver [DESKA.md](DESKA.md) |
+| 16 | Reparto en dos frentes | Propuesta, ver [PLAN.md](PLAN.md) |

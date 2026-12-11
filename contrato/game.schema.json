@@ -1,0 +1,220 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/CristianM17/tizapp/contrato/game.schema.json",
+  "title": "Juego de Tizapp (game.json)",
+  "description": "Contrato entre los agentes, el servidor y el juego del alumno. Es el juego completo, con respuestas; al publicar se separa en la parte pública (lo que ve el navegador) y la clave (solo el servidor).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "meta", "tema_visual", "niveles", "validacion"],
+  "properties": {
+    "version": { "const": 1 },
+    "meta": { "$ref": "#/$defs/meta" },
+    "tema_visual": { "$ref": "#/$defs/tema_visual" },
+    "niveles": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "items": { "$ref": "#/$defs/nivel" }
+    },
+    "validacion": { "$ref": "#/$defs/validacion" }
+  },
+  "$defs": {
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["titulo", "tema", "subtemas", "edad", "idioma", "categoria", "formato", "mecanica", "modo", "escala", "pide_nombre", "tiempo_limite_seg", "lectura_en_voz_alta", "origen"],
+      "properties": {
+        "titulo": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "tema": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "subtemas": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 2, "maxLength": 60 }
+        },
+        "edad": { "type": "integer", "minimum": 5, "maximum": 17 },
+        "idioma": { "const": "es" },
+        "categoria": {
+          "description": "La versión del Deskathon construye evaluacion y refuerzo; aprendizaje y quiz quedan definidos para después.",
+          "enum": ["evaluacion", "refuerzo", "aprendizaje", "quiz"]
+        },
+        "formato": {
+          "description": "La versión del Deskathon construye mixto.",
+          "enum": ["mixto", "texto", "grafico"]
+        },
+        "mecanica": {
+          "description": "La versión del Deskathon construye aventura_por_niveles.",
+          "enum": ["aventura_por_niveles", "carrera_respuestas"]
+        },
+        "modo": {
+          "description": "individual: cada alumno en su celular. salon: una sola pantalla y el salón juega por equipos y turnos.",
+          "enum": ["individual", "salon"]
+        },
+        "escala": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min", "max", "aprueba"],
+          "properties": {
+            "min": { "type": "number" },
+            "max": { "type": "number" },
+            "aprueba": { "type": "number" }
+          }
+        },
+        "pide_nombre": { "type": "boolean" },
+        "tiempo_limite_seg": { "type": ["integer", "null"], "minimum": 60, "maximum": 7200 },
+        "lectura_en_voz_alta": { "type": "boolean" },
+        "origen": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tipo", "refuerzo_de"],
+          "properties": {
+            "tipo": { "description": "Cómo pidió el profesor el juego.", "enum": ["voz", "texto", "foto"] },
+            "refuerzo_de": {
+              "description": "Código de la sesión cuyos errores originaron este juego; null si no es un refuerzo.",
+              "type": ["string", "null"]
+            },
+            "grupo": {
+              "description": "Nombre del grupo de alumnos al que va dirigido un refuerzo.",
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        }
+      }
+    },
+    "tema_visual": {
+      "description": "Claves del banco de recursos del juego. El agente elige; el juego dibuja.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mascota", "escenario", "paleta"],
+      "properties": {
+        "mascota": { "enum": ["oveja", "zorro", "colibri", "robot", "gato"] },
+        "escenario": { "enum": ["granja", "selva", "espacio", "mar", "ciudad"] },
+        "paleta": { "enum": ["calida", "fresca", "noche"] }
+      }
+    },
+    "nivel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "titulo", "preguntas"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^n[0-9]+$" },
+        "titulo": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "explicacion": {
+          "description": "Texto corto que se muestra antes del nivel. Se usa en aprendizaje y refuerzo; en evaluacion se ignora.",
+          "type": "string",
+          "maxLength": 300
+        },
+        "preguntas": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/pregunta" }
+        }
+      }
+    },
+    "pregunta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "subtema", "enunciado", "tipo", "opciones", "correcta", "peso", "pistas", "retroalimentacion_acierto", "retroalimentacion_error"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^p[0-9]+$" },
+        "subtema": { "description": "Debe ser uno de meta.subtemas.", "type": "string" },
+        "enunciado": { "type": "string", "minLength": 5, "maxLength": 240 },
+        "ilustracion": { "$ref": "#/$defs/ilustracion" },
+        "tipo": { "enum": ["opcion_multiple", "verdadero_falso"] },
+        "opciones": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 60 }
+        },
+        "correcta": {
+          "description": "Posición de la opción correcta, desde 0. Nunca viaja al navegador.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "peso": { "type": "number", "exclusiveMinimum": 0 },
+        "pistas": {
+          "description": "De la más general a la más concreta. Ninguna entrega la respuesta. En evaluacion no se muestran.",
+          "type": "array",
+          "maxItems": 3,
+          "items": { "type": "string", "minLength": 5, "maxLength": 160 }
+        },
+        "retroalimentacion_acierto": { "type": "string", "maxLength": 160 },
+        "retroalimentacion_error": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "ilustracion": {
+      "description": "Dibujo que el juego genera con estos datos (SVG en el navegador). No hay archivos de imagen: el agente describe y el juego dibuja.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tipo", "forma", "partes", "resaltadas"],
+          "properties": {
+            "tipo": { "const": "fraccion" },
+            "forma": { "enum": ["circulo", "barra"] },
+            "partes": { "type": "integer", "minimum": 1, "maximum": 12 },
+            "resaltadas": { "type": "integer", "minimum": 0, "maximum": 12 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tipo", "objeto", "cantidad", "resaltados"],
+          "properties": {
+            "tipo": { "const": "conjunto" },
+            "objeto": { "enum": ["manzana", "estrella", "oveja", "pelota", "flor"] },
+            "cantidad": { "type": "integer", "minimum": 1, "maximum": 20 },
+            "resaltados": { "type": "integer", "minimum": 0, "maximum": 20 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tipo", "desde", "hasta", "divisiones", "punto"],
+          "properties": {
+            "tipo": { "const": "recta" },
+            "desde": { "type": "number" },
+            "hasta": { "type": "number" },
+            "divisiones": { "type": "integer", "minimum": 1, "maximum": 20 },
+            "punto": { "type": ["number", "null"] }
+          }
+        }
+      ]
+    },
+    "validacion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["validador", "probador", "aprobado_por_profesor", "aprobado_en"],
+      "properties": {
+        "validador": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["total", "coinciden", "dudosas"],
+          "properties": {
+            "total": { "type": "integer", "minimum": 0 },
+            "coinciden": { "type": "integer", "minimum": 0 },
+            "dudosas": { "type": "array", "items": { "type": "string", "pattern": "^p[0-9]+$" } }
+          }
+        },
+        "probador": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["ok", "fallos"],
+          "properties": {
+            "ok": { "type": "boolean" },
+            "fallos": { "type": "array", "items": { "type": "string" } },
+            "capturas": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "aprobado_por_profesor": { "type": "boolean" },
+        "aprobado_en": { "type": ["string", "null"], "format": "date-time" }
+      }
+    }
+  }
+}

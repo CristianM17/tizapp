@@ -1,0 +1,271 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Tizapp: servicio web y trabajador de agentes (Lambda con imagen de contenedor),
+  cola de trabajos, base PostgreSQL, almacenamiento privado y reloj de cierres.
+
+# Desplegada con infra/desplegar.sh. Ver docs/AWS.md.
+
+Parameters:
+  ImagenUri:
+    Type: String
+    Description: URI completa de la imagen en ECR, con etiqueta.
+  SecretoApp:
+    Type: String
+    Default: tizapp/app
+    Description: >-
+      Nombre del secreto con TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET y ANTHROPIC_API_KEY.
+      Se crea a mano antes del primer despliegue; la plantilla solo lo lee.
+  UrlPublica:
+    Type: String
+    Default: ""
+    Description: Function URL del servicio web. Vacía en el primer despliegue; se completa en el segundo.
+  Modelo:
+    Type: String
+    Default: claude-opus-5-5
+    Description: Modelo de Claude que usan los agentes.
+
+Resources:
+
+  # --- Almacenamiento: juegos, medios del profesor, capturas, hojas y reportes ---
+  Almacen:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub tizapp-${AWS::AccountId}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: medios-del-profesor-30-dias
+            Status: Enabled
+            Prefix: medios/
+            ExpirationInDays: 30
+
+  # --- Base de datos ---
+  SecretoBase:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: tizapp/base
+      Description: Usuario y contraseña de la base de Tizapp.
+      GenerateSecretString:
+        SecretStringTemplate: '{"username": "tizapp"}'
+        GenerateStringKey: password
+        PasswordLength: 32
+        ExcludePunctuation: true
+
+  GrupoBase:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Tizapp - acceso a PostgreSQL. La funcion corre fuera de la VPC.
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 5432, ToPort: 5432, CidrIp: 0.0.0.0/0}
+
+  Base:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      DBInstanceIdentifier: tizapp
+      Engine: postgres
+      DBInstanceClass: db.t4g.micro
+      AllocatedStorage: "20"
+      StorageEncrypted: true
+      DBName: tizapp
+      MasterUsername: !Sub "{{resolve:secretsmanager:${SecretoBase}:SecretString:username}}"
+      MasterUserPassword: !Sub "{{resolve:secretsmanager:${SecretoBase}:SecretString:password}}"
+      PubliclyAccessible: true
+      VPCSecurityGroups: [!GetAtt GrupoBase.GroupId]
+      BackupRetentionPeriod: 1
+
+  # --- Cola de trabajos ---
+  ColaFallos:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: tizapp-fallos
+      MessageRetentionPeriod: 1209600
+
+  ColaTrabajos:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: tizapp-trabajos
+      VisibilityTimeout: 960
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt ColaFallos.Arn
+        maxReceiveCount: 2
+
+  PermisoRelojACola:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref ColaTrabajos]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: events.amazonaws.com}
+            Action: sqs:SendMessage
+            Resource: !GetAtt ColaTrabajos.Arn
+            Condition:
+              ArnEquals: {"aws:SourceArn": !GetAtt Reloj.Arn}
+
+  # --- Permisos de las dos funciones ---
+  RolFunciones:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: tizapp
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource: !Sub ${Almacen.Arn}/*
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt Almacen.Arn
+              - Effect: Allow
+                Action: [sqs:SendMessage, sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]
+                Resource: !GetAtt ColaTrabajos.Arn
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource:
+                  - !Ref SecretoBase
+                  - !Sub arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${SecretoApp}-*
+              - Effect: Allow
+                Action: [transcribe:StartTranscriptionJob, transcribe:GetTranscriptionJob, transcribe:DeleteTranscriptionJob]
+                Resource: "*"
+
+  # --- Servicio web: API, juego estático y webhook de Telegram ---
+  RegistrosWeb:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/tizapp-web
+      RetentionInDays: 14
+
+  FuncionWeb:
+    Type: AWS::Lambda::Function
+    DependsOn: RegistrosWeb
+    Properties:
+      FunctionName: tizapp-web
+      PackageType: Image
+      Code: {ImageUri: !Ref ImagenUri}
+      Role: !GetAtt RolFunciones.Arn
+      # La web responde en milisegundos; el margen es para el único camino lento: armar el PDF de
+      # la hoja si el trabajador aún no lo dejó listo (abrir el navegador en frío tarda).
+      MemorySize: 2048
+      Timeout: 90
+      Environment:
+        Variables:
+          TIZAPP_ENTORNO: aws
+          TIZAPP_ROL: web
+          PORT: "8080"
+          AWS_LWA_READINESS_CHECK_PATH: /healthz
+          PUBLIC_BASE_URL: !Ref UrlPublica
+          S3_BUCKET: !Ref Almacen
+          COLA_URL: !Ref ColaTrabajos
+          DB_HOST: !GetAtt Base.Endpoint.Address
+          DB_NAME: tizapp
+          SECRETO_BASE: !Ref SecretoBase
+          SECRETO_APP: !Ref SecretoApp
+          TIZAPP_MODELO: !Ref Modelo
+
+  UrlWeb:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !Ref FuncionWeb
+      AuthType: NONE
+      InvokeMode: BUFFERED
+
+  # Una Function URL pública necesita dos permisos; con uno solo responde 403.
+  PermisoUrl:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref FuncionWeb
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  PermisoInvocarPorUrl:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref FuncionWeb
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  # --- Trabajador: agentes, Playwright, Excel y PDF ---
+  RegistrosAgentes:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/tizapp-agentes
+      RetentionInDays: 14
+
+  FuncionAgentes:
+    Type: AWS::Lambda::Function
+    DependsOn: RegistrosAgentes
+    Properties:
+      FunctionName: tizapp-agentes
+      PackageType: Image
+      Code: {ImageUri: !Ref ImagenUri}
+      Role: !GetAtt RolFunciones.Arn
+      MemorySize: 3008
+      Timeout: 900
+      Environment:
+        Variables:
+          TIZAPP_ENTORNO: aws
+          TIZAPP_ROL: agentes
+          PORT: "8080"
+          AWS_LWA_READINESS_CHECK_PATH: /healthz
+          AWS_LWA_PASS_THROUGH_PATH: /events
+          PUBLIC_BASE_URL: !Ref UrlPublica
+          S3_BUCKET: !Ref Almacen
+          COLA_URL: !Ref ColaTrabajos
+          DB_HOST: !GetAtt Base.Endpoint.Address
+          DB_NAME: tizapp
+          SECRETO_BASE: !Ref SecretoBase
+          SECRETO_APP: !Ref SecretoApp
+          TIZAPP_MODELO: !Ref Modelo
+          HOME: /tmp
+
+  ColaAFuncion:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt ColaTrabajos.Arn
+      FunctionName: !Ref FuncionAgentes
+      BatchSize: 1
+      ScalingConfig: {MaximumConcurrency: 2}
+
+  # --- Reloj: cierra las sesiones que llegaron a su hora límite ---
+  Reloj:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: tizapp-reloj
+      ScheduleExpression: rate(1 minute)
+      State: ENABLED
+      Targets:
+        - Id: cola
+          Arn: !GetAtt ColaTrabajos.Arn
+          Input: '{"tipo": "reloj"}'
+
+Outputs:
+  UrlPublica:
+    Description: Dirección pública del servicio. Va en el webhook de Telegram y en los QR.
+    Value: !GetAtt UrlWeb.FunctionUrl
+  Bucket:
+    Value: !Ref Almacen
+  Cola:
+    Value: !Ref ColaTrabajos
+  BaseHost:
+    Value: !GetAtt Base.Endpoint.Address

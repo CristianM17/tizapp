@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "id": "tizapp-tablero",
+  "name": "Tablero del profe",
+  "version": "0.1.0",
+  "description": "Mira en vivo cómo va tu clase en Tizapp: quién juega, quién terminó y en qué tema se equivocan.",
+  "author": "JFB DEVS",
+  "icon": "icon.svg",
+  "color": "#0f7b6c",
+  "category": "productivity",
+  "permissions": [],
+  "network": [
+    "73mc2i3mqiuzq46m4quv3l35tq0lfanu.lambda-url.us-east-1.on.aws"
+  ],
+  "sdk": 1,
+  "contributes": {
+    "panel": {
+      "entry": "index.html",
+      "scope": "workspace",
+      "size": {
+        "width": 360,
+        "height": 460
+      }
+    }
+  }
+}

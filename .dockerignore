@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+datos
+docs
+infra
+**/__pycache__
+**/*.pyc
+server/tests
+*.xlsx

@@ -1,0 +1,59 @@
+/* Diagrama de arquitectura de Tizapp, con la convención de los diagramas de AWS:
+   grupos anidados, íconos oficiales y flechas punteadas en ángulo recto. Lienzo fijo de 1920 x 1080. */
+html, body { margin: 0; background: #FFFFFF; }
+.lienzo { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #FFFFFF;
+  color: #16191F; font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; }
+.lienzo * { box-sizing: border-box; }
+
+/* Barra de título */
+.barra { position: absolute; inset: 0 0 auto 0; height: 86px; display: flex; align-items: center; padding: 0 40px;
+  background: linear-gradient(90deg, #10302A 0%, #1B4A40 100%); }
+.barra h1 { margin: 0; font-size: 35px; font-weight: 700; letter-spacing: -.01em; color: #FFFFFF; }
+.barra h1 b { color: #8FE3C4; font-weight: 700; }
+.barra .marca { margin-left: auto; display: flex; align-items: center; gap: 12px; color: #FFFFFF; font-size: 22px; font-weight: 600; }
+.barra .marca svg { width: 40px; height: 40px; display: block; }
+.barra .marca small { margin-left: 6px; font-size: 14px; font-weight: 400; color: #B5D3C9; }
+
+/* Grupos */
+.grupo { position: absolute; border: 1.5px solid #232F3E; }
+.grupo .rotulo { position: absolute; left: -1.5px; top: -1.5px; height: 32px; display: flex; align-items: center; gap: 8px;
+  padding-right: 10px; background: #FFFFFF; font-size: 17px; font-weight: 700; color: #232F3E; white-space: nowrap; }
+.grupo .rotulo img { width: 32px; height: 32px; display: block; }
+.grupo .rotulo.derecha { left: auto; right: -1.5px; padding: 0 0 0 10px; flex-direction: row-reverse; }
+.grupo.region { border: 1.5px dashed #00A4A6; }
+.grupo.region .rotulo { color: #00A4A6; }
+.grupo.vpc { border-color: #8C4FFF; }
+.grupo.vpc .rotulo { color: #8C4FFF; }
+.grupo.subred { border-color: #7AA116; background: rgba(122, 161, 22, .06); }
+.grupo.subred .rotulo { color: #7AA116; background: transparent; }
+.grupo.externo { border: 1.5px dashed #879196; }
+.grupo.externo .rotulo { color: #545B64; padding-left: 12px; }
+
+/* Nodos: el punto (left, top) es el centro del ícono */
+.nodo { position: absolute; width: 200px; margin-left: -100px; text-align: center; }
+.nodo img { width: 64px; height: 64px; display: block; margin: 0 auto 6px; }
+.nodo.grande img { width: 84px; height: 84px; }
+.nodo.recurso img { width: 54px; height: 54px; }
+.nodo b { display: block; font-size: 16px; font-weight: 700; line-height: 1.15; }
+.nodo small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.25; color: #545B64; }
+.nodo.ancho { width: 260px; margin-left: -130px; }
+.nodo.muyancho { width: 310px; margin-left: -155px; }
+.nodo.estrecho { width: 160px; margin-left: -80px; }
+.nodo.minimo { width: 140px; margin-left: -70px; }
+
+/* Flechas */
+.flechas { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; }
+.flechas path.trazo { fill: none; stroke: #545B64; stroke-width: 2; stroke-dasharray: 7 6; }
+.flechas text { font-family: 'Segoe UI', Arial, sans-serif; font-size: 12.5px; font-weight: 600; fill: #232F3E;
+  paint-order: stroke; stroke: #FFFFFF; stroke-width: 5px; stroke-linejoin: round; }
+
+/* Notas, insignias y pie */
+.notas { position: absolute; padding: 14px 18px 12px; border: 1px solid #D5DBDB; border-radius: 8px; background: #F6F8F7; }
+.notas h2 { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: #10302A; }
+.notas ul { margin: 0; padding-left: 18px; }
+.notas li { margin: 0 0 6px; font-size: 13px; line-height: 1.3; color: #37424A; }
+.insignias { position: absolute; left: 40px; top: 1003px; display: flex; gap: 8px; }
+.insignia { padding: 6px 13px; border: 1px solid #1F5C4D; border-radius: 999px; background: #EEF5F2; color: #1F5C4D; font-size: 13px; font-weight: 600; }
+.pie { position: absolute; left: 40px; right: 40px; bottom: 9px; display: flex; justify-content: space-between; font-size: 14px; color: #545B64; }
+.pie b { color: #10302A; }
+.pie code { font-family: Consolas, 'Courier New', monospace; font-size: 13px; }

@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "meta": {
+    "titulo": "Fracciones en la granja",
+    "tema": "Fracciones",
+    "subtemas": ["fracción de un entero", "comparar fracciones", "fracciones equivalentes"],
+    "edad": 9,
+    "idioma": "es",
+    "categoria": "evaluacion",
+    "formato": "mixto",
+    "mecanica": "aventura_por_niveles",
+    "modo": "individual",
+    "escala": { "min": 0, "max": 5, "aprueba": 3 },
+    "pide_nombre": true,
+    "tiempo_limite_seg": 900,
+    "lectura_en_voz_alta": true,
+    "origen": { "tipo": "voz", "refuerzo_de": null }
+  },
+  "tema_visual": { "mascota": "oveja", "escenario": "granja", "paleta": "calida" },
+  "niveles": [
+    {
+      "id": "n1",
+      "titulo": "Partes de un entero",
+      "preguntas": [
+        {
+          "id": "p1",
+          "subtema": "fracción de un entero",
+          "enunciado": "Una pizza está cortada en 4 partes iguales y te comes 1. ¿Qué fracción de la pizza te comiste?",
+          "ilustracion": { "tipo": "fraccion", "forma": "circulo", "partes": 4, "resaltadas": 1 },
+          "tipo": "opcion_multiple",
+          "opciones": ["1/2", "1/4", "1/3", "4/1"],
+          "correcta": 1,
+          "peso": 1,
+          "pistas": ["Cuenta en cuántas partes iguales se cortó la pizza.", "El número de abajo dice cuántas partes hay en total."],
+          "retroalimentacion_acierto": "Muy bien: 1 parte de 4.",
+          "retroalimentacion_error": "El número de abajo es el total de partes iguales; el de arriba, las que tomaste."
+        },
+        {
+          "id": "p2",
+          "subtema": "fracción de un entero",
+          "enunciado": "Una torta se parte en 8 pedazos iguales y se reparten 3. ¿Qué fracción de la torta se repartió?",
+          "ilustracion": { "tipo": "fraccion", "forma": "circulo", "partes": 8, "resaltadas": 3 },
+          "tipo": "opcion_multiple",
+          "opciones": ["3/8", "8/3", "3/5", "5/8"],
+          "correcta": 0,
+          "peso": 1,
+          "pistas": ["Primero mira cuántos pedazos tiene la torta completa.", "Arriba van los pedazos que se repartieron."],
+          "retroalimentacion_acierto": "Exacto: 3 de los 8 pedazos.",
+          "retroalimentacion_error": "Se repartieron 3 de 8 pedazos: arriba va el 3 y abajo el 8."
+        },
+        {
+          "id": "p3",
+          "subtema": "fracción de un entero",
+          "enunciado": "En la fracción 2/5, el 5 dice en cuántas partes iguales se dividió el entero.",
+          "ilustracion": { "tipo": "fraccion", "forma": "barra", "partes": 5, "resaltadas": 2 },
+          "tipo": "verdadero_falso",
+          "opciones": ["Verdadero", "Falso"],
+          "correcta": 0,
+          "peso": 1,
+          "pistas": ["Mira la barra: ¿cuántas partes tiene en total?"],
+          "retroalimentacion_acierto": "Correcto.",
+          "retroalimentacion_error": "El número de abajo siempre es el total de partes iguales."
+        }
+      ]
+    },
+    {
+      "id": "n2",
+      "titulo": "¿Cuál es mayor?",
+      "preguntas": [
+        {
+          "id": "p4",
+          "subtema": "comparar fracciones",
+          "enunciado": "¿Cuál fracción es mayor?",
+          "tipo": "opcion_multiple",
+          "opciones": ["1/2", "1/4", "Son iguales"],
+          "correcta": 0,
+          "peso": 1,
+          "pistas": ["Imagina la misma pizza partida en 2 y en 4.", "Con menos cortes, cada pedazo es más grande."],
+          "retroalimentacion_acierto": "Bien: la mitad es más que un cuarto.",
+          "retroalimentacion_error": "Si partes lo mismo en más partes, cada parte es más pequeña."
+        },
+        {
+          "id": "p5",
+          "subtema": "comparar fracciones",
+          "enunciado": "La oveja comió 2/6 del pasto y la vaca 5/6. ¿Cuál fracción es mayor?",
+          "tipo": "opcion_multiple",
+          "opciones": ["2/6", "5/6", "Son iguales"],
+          "correcta": 1,
+          "peso": 1,
+          "pistas": ["Las dos tienen el mismo número abajo.", "Con las partes del mismo tamaño, gana quien tiene más partes."],
+          "retroalimentacion_acierto": "Sí: 5 partes son más que 2.",
+          "retroalimentacion_error": "Con el mismo número abajo, es mayor la que tiene el número de arriba más grande."
+        },
+        {
+          "id": "p6",
+          "subtema": "comparar fracciones",
+          "enunciado": "1/3 es mayor que 1/2.",
+          "tipo": "verdadero_falso",
+          "opciones": ["Verdadero", "Falso"],
+          "correcta": 1,
+          "peso": 1,
+          "pistas": ["Piensa en una torta para 2 y la misma torta para 3."],
+          "retroalimentacion_acierto": "Correcto: es falso.",
+          "retroalimentacion_error": "Entre 3 toca menos que entre 2: 1/3 es menor que 1/2."
+        }
+      ]
+    },
+    {
+      "id": "n3",
+      "titulo": "Reto final: fracciones iguales",
+      "preguntas": [
+        {
+          "id": "p7",
+          "subtema": "fracciones equivalentes",
+          "enunciado": "¿Cuál fracción representa lo mismo que 1/2?",
+          "ilustracion": { "tipo": "fraccion", "forma": "barra", "partes": 2, "resaltadas": 1 },
+          "tipo": "opcion_multiple",
+          "opciones": ["2/4", "1/3", "2/3", "3/4"],
+          "correcta": 0,
+          "peso": 1,
+          "pistas": ["Busca la que también pinta la mitad.", "Si partes cada mitad en dos, ¿cuántas partes hay y cuántas quedan pintadas?"],
+          "retroalimentacion_acierto": "Muy bien: 2 de 4 es la mitad.",
+          "retroalimentacion_error": "2/4 pinta la mitad, igual que 1/2."
+        },
+        {
+          "id": "p8",
+          "subtema": "fracciones equivalentes",
+          "enunciado": "Dos potreros son iguales. La oveja comió 2/4 del suyo y la vaca 1/2 del suyo. ¿Quién comió más pasto?",
+          "tipo": "opcion_multiple",
+          "opciones": ["La oveja", "La vaca", "Comieron lo mismo"],
+          "correcta": 2,
+          "peso": 1,
+          "pistas": ["Dibuja los dos potreros y pinta lo que comió cada una.", "Compara las partes pintadas, no los números."],
+          "retroalimentacion_acierto": "Exacto: 2/4 y 1/2 son la misma cantidad.",
+          "retroalimentacion_error": "2/4 y 1/2 son la misma parte del potrero."
+        },
+        {
+          "id": "p9",
+          "subtema": "fracciones equivalentes",
+          "enunciado": "3/6 y 1/2 representan la misma cantidad.",
+          "ilustracion": { "tipo": "fraccion", "forma": "barra", "partes": 6, "resaltadas": 3 },
+          "tipo": "verdadero_falso",
+          "opciones": ["Verdadero", "Falso"],
+          "correcta": 0,
+          "peso": 1,
+          "pistas": ["Mira la barra: ¿las partes pintadas llegan a la mitad?"],
+          "retroalimentacion_acierto": "Correcto: 3 de 6 es la mitad.",
+          "retroalimentacion_error": "3 de 6 partes es exactamente la mitad."
+        }
+      ]
+    }
+  ],
+  "validacion": {
+    "validador": { "total": 9, "coinciden": 9, "dudosas": [] },
+    "probador": { "ok": true, "fallos": [] },
+    "aprobado_por_profesor": false,
+    "aprobado_en": null
+  }
+}

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tizapp</title>
+  <link rel="icon" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/juego.css">
+</head>
+<body class="p-fresca">
+  <main class="app">
+    <div class="centro">
+      <div class="tarjeta">
+        <h1>Tizapp</h1>
+        <p>Escribe el código que te dio tu profe.</p>
+        <form id="entrar" class="campo">
+          <label for="codigo">Código del juego</label>
+          <input id="codigo" name="codigo" autocomplete="off" autocapitalize="characters" maxlength="8" inputmode="latin" required>
+          <button class="boton" type="submit">Entrar</button>
+        </form>
+      </div>
+    </div>
+  </main>
+  <script>
+    document.getElementById("entrar").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const codigo = document.getElementById("codigo").value.trim().toUpperCase();
+      if (codigo) location.href = "/g/" + encodeURIComponent(codigo);
+    });
+  </script>
+</body>
+</html>

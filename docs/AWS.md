@@ -2,7 +2,22 @@
 
 Cómo llevar Tizapp a la cuenta de AWS del equipo, cómo comprobar que quedó bien y cómo apagarlo. La arquitectura y sus razones están en [ARQUITECTURA.md](ARQUITECTURA.md#3-arquitectura-en-aws).
 
-> **Estado:** la plantilla [`infra/cloudformation.yml`](../infra/cloudformation.yml) pasa la validación de sintaxis de CloudFormation. Todavía no se ha desplegado nada: el primer despliegue se hace cuando exista la imagen del servidor. Los pasos de abajo son el procedimiento previsto y se ajustan con lo que salga en esa primera corrida.
+> **Estado al 11 de diciembre de 2026:** desplegado con `infra/desplegar.sh`. La tabla dice qué se comprobó contra el servicio en la nube y qué falta.
+
+| Qué | Cómo se comprobó | Resultado |
+|---|---|---|
+| El servicio responde | `GET /healthz` por la dirección pública | 200 |
+| Publicar un juego (base y almacén) | `python -m tizapp.dev publicar` con las variables de la nube | Sesión creada en RDS, `game.json` en S3 |
+| Juego del alumno y API | Tres alumnos responden por la API pública | 200 en cada paso; el JSON público no trae las respuestas |
+| Tablero y QR | `GET /api/tablero/…` y `GET /qr/….png` | "3 de 3 terminaron"; imagen PNG |
+| Cola y cierre automático | Al terminar los tres esperados, el trabajo viaja por SQS | Sesión cerrada, notas y Excel de 11 KB calculados en `tizapp-agentes` |
+| Navegador dentro de Lambda | Trabajo `probar_juego` por la cola | El recorrido jugó las nueve preguntas y guardó dos capturas en S3. En frío tardó 67 segundos |
+| Hoja imprimible en PDF | Trabajo `hacer_hoja` por la cola y, aparte, `GET /hoja/….pdf` sin prepararla antes | La cola la deja lista en 6 segundos y se descarga en menos de uno; armada en el momento por la función web tarda 5,5 segundos. Con 1 GB y 30 segundos la función web no alcanzaba: por eso tiene 2 GB y 90 segundos |
+| Columnas nuevas sobre una base ya creada | Segundo despliegue | Cuatro columnas agregadas al arrancar, sin tocar datos |
+| Webhook de Telegram | `POST /telegram/webhook` sin el secreto | 403 |
+| Reloj | Registros de `tizapp-agentes` | Un trabajo `reloj` por minuto, de unos 10 ms |
+| Bot y agentes con el modelo real | — | **Falta.** Depende de poner el token del bot y la clave de la API con `infra/poner_claves.py` |
+| Voz con Amazon Transcribe | — | **Falta.** Se prueba con el primer audio real |
 
 ## Qué se crea
 
@@ -25,6 +40,23 @@ flowchart LR
 ```
 
 Fuera de la pila quedan dos cosas, a propósito: el repositorio de ECR (tiene que existir antes, porque la pila necesita la imagen) y el secreto `tizapp/app` (lleva claves que nadie debe escribir en un archivo).
+
+## Camino corto: dos guiones
+
+Con AWS CLI v2, Docker encendido y un perfil que apunte a la cuenta:
+
+```bash
+PERFIL=<tu-perfil> bash infra/desplegar.sh          # imagen, repositorio, secreto y pila
+python infra/poner_claves.py --perfil <tu-perfil>   # claves del bot y del modelo, y webhook
+```
+
+`desplegar.sh` se puede repetir las veces que haga falta: cada corrida construye la imagen, la sube y actualiza las dos funciones. La primera vez crea además el repositorio de ECR y el secreto `tizapp/app` (con el secreto del webhook ya generado y las dos claves vacías), y despliega dos veces para que el servicio conozca su propia dirección. Tarda unos quince minutos la primera vez (casi todo es la base) y cuatro o cinco las siguientes.
+
+`poner_claves.py` pide el token del bot y la clave de la API de Claude en la terminal, sin mostrarlas, las guarda en Secrets Manager, reinicia las funciones y le dice a Telegram a dónde enviar los mensajes. Con `--profesores 111,222` el bot solo atiende a esos usuarios de Telegram; con `--solo-webhook` vuelve a conectar el bot sin pedir claves.
+
+Al arrancar, el servicio crea las tablas que falten y agrega las columnas nuevas a las que ya existían; nunca borra ni cambia datos. No hay un paso de migración aparte.
+
+Los pasos de abajo son lo mismo que hacen los guiones, uno por uno, para entenderlos o para cuando algo falla a mitad.
 
 ## Antes de empezar
 
@@ -127,9 +159,9 @@ Aprendido en un despliegue anterior del equipo en la misma cuenta:
 - Una **Function URL pública necesita dos permisos** (`InvokeFunctionUrl` e `InvokeFunction` limitado a la URL). Con uno solo responde 403. La plantilla trae los dos.
 - Las cuentas nuevas tienen **tope de 3008 MB** de memoria por función; es lo que pide `tizapp-agentes`.
 
-Riesgos a vigilar en el primer despliegue:
+Cosas a tener presentes:
 
-- **Chromium dentro de Lambda.** Hay que lanzarlo con `--no-sandbox`, `--single-process` y `--disable-dev-shm-usage`, y solo puede escribir en `/tmp` (la plantilla pone `HOME=/tmp`). Si no arranca a tiempo, el Probador corre su recorrido por la API y el recorrido con navegador se hace desde la máquina del equipo para el video.
+- **Chromium dentro de Lambda.** Se lanza con `--no-sandbox`, `--single-process`, `--no-zygote` y `--disable-dev-shm-usage`, y solo puede escribir en `/tmp` (la plantilla pone `HOME=/tmp`). Si el navegador no abre, el Probador lo dice en la vista previa ("no se pudo abrir un navegador") y el juego llega igual al profesor, con el contrato comprobado.
 - **Arranque en frío.** La imagen con Chromium es grande; la primera llamada tras un rato de inactividad puede tardar varios segundos. Antes de grabar se hace una llamada de calentamiento.
 - **Límite de concurrencia.** La cola entrega a lo sumo dos trabajos a la vez. Alcanza para la demostración; para un salón de verdad no hace falta más, porque los niños usan la función web, no la de agentes.
 
@@ -155,3 +187,5 @@ aws cloudformation delete-stack --profile $PERFIL --region $REGION --stack-name 
 Borra todo lo de la pila, incluida la base. El bucket se conserva a propósito (ahí están los juegos y los reportes); para borrarlo hay que vaciarlo primero. Quedan además el repositorio de ECR y el secreto `tizapp/app`, que se borran a mano.
 
 Antes de apagar conviene quitar el webhook: `curl "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/deleteWebhook"`.
+
+Para dejar de pagar la base sin perder nada mientras no se usa, se puede detener desde la consola de RDS (se vuelve a encender sola a los siete días).

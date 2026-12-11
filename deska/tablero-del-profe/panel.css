@@ -1,0 +1,39 @@
+:root {
+  --bg: var(--deska-bg, #ffffff); --superficie: var(--deska-surface, #f3f6f5);
+  --texto: var(--deska-text, #17302b); --suave: var(--deska-text-secondary, #56706a);
+  --acento: var(--deska-accent, #0f7b6c); --sobre-acento: var(--deska-on-accent, #ffffff);
+  --borde: var(--deska-border, #d5e0dc); --peligro: var(--deska-danger, #b3402e); --bien: var(--deska-success, #1f7a4d);
+  --radio: var(--deska-radius, 10px); --radio-chico: var(--deska-radius-small, 6px);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--texto); font: 14px/1.4 var(--deska-font-ui, system-ui, "Segoe UI", sans-serif); }
+main { display: flex; flex-direction: column; gap: 12px; min-height: 100%; padding: 14px; }
+h1 { margin: 0; font-size: 16px; line-height: 1.25; }
+h2 { margin: 0 0 6px; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--suave); }
+p { margin: 0; }
+.suave { color: var(--suave); }
+.cabeza { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.chip { flex: none; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--borde); font-size: 12px; color: var(--suave); }
+.chip.abierta { border-color: var(--bien); color: var(--bien); }
+.cifras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cifra { background: var(--superficie); border-radius: var(--radio); padding: 8px 10px; }
+.cifra b { display: block; font-size: 20px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.cifra span { font-size: 12px; color: var(--suave); }
+ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.fila { display: grid; grid-template-columns: minmax(0, 1fr) 84px auto; align-items: center; gap: 8px; }
+.fila .nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fila .cuenta { font-size: 12px; color: var(--suave); font-variant-numeric: tabular-nums; min-width: 44px; text-align: right; }
+.barra { height: 8px; border-radius: 4px; background: var(--superficie); border: 1px solid var(--borde); overflow: hidden; }
+.barra i { display: block; height: 100%; background: var(--acento); }
+.barra.error i { background: var(--peligro); }
+.fila.listo .cuenta { color: var(--bien); font-weight: 600; }
+form { display: grid; gap: 8px; }
+label { font-weight: 600; }
+input { width: 100%; padding: 8px 10px; border: 1px solid var(--borde); border-radius: var(--radio-chico); background: var(--bg); color: var(--texto); font: inherit; }
+button { padding: 8px 12px; border: 0; border-radius: var(--radio-chico); background: var(--acento); color: var(--sobre-acento); font: inherit; font-weight: 600; cursor: pointer; }
+button.enlace { padding: 0; background: none; color: var(--suave); font-weight: 400; text-decoration: underline; }
+input:focus-visible, button:focus-visible { outline: 2px solid var(--deska-focus, var(--acento)); outline-offset: 2px; }
+.aviso { padding: 8px 10px; border-radius: var(--radio-chico); border: 1px solid var(--borde); color: var(--suave); font-size: 13px; }
+.aviso.mal { border-color: var(--peligro); color: var(--peligro); }
+.pie { margin-top: auto; display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--suave); }

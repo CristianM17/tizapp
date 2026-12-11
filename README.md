@@ -6,7 +6,7 @@ Tizapp es un bot de Telegram para profesores y un juego web para sus alumnos. El
 
 Proyecto del equipo **JFB DEVS** para el [Deskathon 2026](https://deskathon.deska.dev/), temática "Agentes para todos".
 
-> **Estado al 11 de diciembre de 2026:** diseño, contrato del juego y arquitectura terminados; el código se escribe durante el evento. Este README describe lo que se está construyendo y se actualiza con cada entrega. La sección [Qué funciona hoy](#qué-funciona-hoy) dice exactamente qué se puede ejecutar.
+> **Estado al 11 de diciembre de 2026:** el juego, la API, el reporte, el bot de Telegram y los siete agentes están escritos y desplegados en AWS. La sección [Qué funciona hoy](#qué-funciona-hoy) dice exactamente qué se probó y cómo.
 
 ## Cómo se usa
 
@@ -108,8 +108,8 @@ Una sola imagen de contenedor, desplegada como servicio web y como trabajador de
 | Capa | Tecnología |
 |---|---|
 | Servidor | Python 3.12, FastAPI |
-| Bot del profesor | Telegram Bot API con python-telegram-bot |
-| Agentes | SDK de Anthropic para Python, salida estructurada y uso de herramientas |
+| Bot del profesor | Telegram Bot API, llamada directamente con httpx (webhook en AWS, sondeo en local) |
+| Agentes | SDK de Anthropic para Python (Claude Opus 5.5), salida estructurada y uso de herramientas |
 | Voz a texto | Amazon Transcribe |
 | Probador y PDF | Playwright para Python |
 | Juego del alumno | HTML, CSS y JavaScript sin framework; ilustraciones en SVG |
@@ -122,36 +122,60 @@ Detalle, flujos y modelo de datos: [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
 ## Qué funciona hoy
 
-El contrato del juego y sus ejemplos se pueden verificar ya:
+Todo el recorrido está escrito: del mensaje del profesor al juego revisado, de la partida al Excel y del Excel al refuerzo. Cada fila dice cómo se comprobó, porque no es lo mismo "pasa las pruebas" que "lo usó un profesor".
+
+| Parte | Estado |
+|---|---|
+| Contrato del juego (`contrato/`) y sus dos ejemplos | Funciona, con verificador |
+| Juego del alumno (`player/`): celular, pantalla del salón por equipos, refuerzo con pistas, lectura en voz alta, sin conexión a mitad de partida | Funciona, probado en navegador |
+| API de la sesión: el servidor corrige y el navegador nunca recibe las respuestas | Funciona |
+| Notas, análisis por subtema, grupos de refuerzo y Excel de cinco hojas | Funciona |
+| Cierre por tiempo, por orden del profesor o cuando terminan todos | Funciona |
+| Código QR y hoja imprimible en PDF | Funciona |
+| Tablero en vivo y panel de Deska (`deska/tablero-del-profe`) | Funciona en navegador; falta cargarlo en Deska |
+| Bot de Telegram (`server/tizapp/bot`): pedido por texto, voz o foto, botones, bitácora, tablero en el chat, cierre y comandos | Probado de punta a punta con un modelo simulado; falta la primera conversación real |
+| Los siete agentes (`server/tizapp/agents`): Orquestador, Pedagogo, Validador, Constructor, Probador, Analista y Refuerzo | El camino entre ellos está probado con un modelo simulado y las llamadas se comprobaron contra el SDK real con la red simulada. El Probador juega en un navegador de verdad. Falta la primera corrida con el modelo real |
+| Despliegue en AWS (`infra/`) | Desplegado; ver [docs/AWS.md](docs/AWS.md) para lo que se comprobó allí |
+
+Qué significa "modelo simulado": las pruebas reemplazan a Claude por un guion que responde con el tipo pedido. Así se comprueba quién llama a quién, qué pasa cuando el Validador no está de acuerdo, qué ve el profesor y qué datos no salen nunca hacia el modelo. Que las preguntas que escribe el modelo real sean buenas se ve jugando, no en una prueba.
+
+Para ver la parte del juego sin bot ni claves, tres comandos después de instalar (abajo):
+
+```bash
+python -m tizapp.dev publicar contrato/ejemplos/fracciones-granja.game.json
+python -m tizapp.dev simular CODIGO      # cuatro alumnos de prueba responden
+python -m tizapp.dev cerrar CODIGO       # notas, resumen y Excel en datos/reportes/
+```
+
+`publicar` imprime el enlace del juego, el de la vista previa, la hoja para imprimir, el código QR y el enlace del tablero. Con `--salon` el mismo juego se juega por equipos en una sola pantalla.
+
+## Cómo correrlo en local
+
+Hace falta Python 3.12 o posterior.
 
 ```bash
 git clone https://github.com/CristianM17/tizapp.git
 cd tizapp
-pip install jsonschema
-python contrato/verificar.py
+pip install -e "server[dev,navegador]"
+playwright install chromium            # para la hoja en PDF y las pruebas en navegador
+python -m tizapp                       # juego y API en http://localhost:8080
 ```
 
-Salida esperada:
+En otra terminal, `python -m tizapp.dev publicar contrato/ejemplos/fracciones-granja.game.json` y abrir el enlace que imprime.
 
-```
-OK     fracciones-granja.game.json: 3 niveles, 9 preguntas
-OK     refuerzo-comparar.game.json: 1 niveles, 3 preguntas
-```
+En local todo corre en un solo proceso: SQLite en vez de RDS, la carpeta `datos/` en vez de S3 y un hilo en vez de la cola. Así no pide ninguna clave. Para jugar desde un celular hace falta un túnel (`cloudflared` o `ngrok`) y poner esa dirección en `PUBLIC_BASE_URL`; el archivo `.env.example` lista las variables.
 
-`contrato/` define el `game.json` que producen los agentes y dibuja el juego. Es el acuerdo que permite construir las dos mitades en paralelo. Más en [contrato/README.md](contrato/README.md).
+Para usar el bot en local se copia `.env.example` a `.env` y se completan dos valores: `TELEGRAM_BOT_TOKEN` (lo entrega BotFather al crear un bot) y `ANTHROPIC_API_KEY`. Al arrancar, el servidor pregunta a Telegram por mensajes nuevos, sin webhook. Los audios necesitan Amazon Transcribe y solo funcionan en AWS; en local el bot pide el mismo pedido por escrito. El archivo `.env` no se sube al repositorio.
 
-## Cómo correrlo en local
-
-Esta sección describe el arranque previsto y se confirma cuando entre el servidor.
+Pruebas:
 
 ```bash
-cp .env.example .env          # completar el token del bot y la clave de la API de Claude
-pip install -e "server[dev]"
-playwright install chromium
-python -m tizapp              # bot en modo sondeo, API y juego en http://localhost:8080
+cd server
+python -m pytest                       # 48 pruebas; 7 abren un navegador de verdad
+python ../contrato/verificar.py        # los juegos de ejemplo cumplen el contrato
 ```
 
-En local todo corre en un solo proceso: SQLite en vez de RDS, una carpeta en vez de S3 y una tarea en segundo plano en vez de la cola. Para probar el juego en un celular hace falta un túnel (`cloudflared` o `ngrok`) y poner esa dirección en `PUBLIC_BASE_URL`.
+Las pruebas de navegador juegan una partida completa en un celular simulado, cortan la conexión a la mitad, recorren el modo salón, generan el PDF y dejan que el Probador juegue con sus herramientas. Si no hay navegador instalado, se saltan solas. Ninguna prueba llama a Telegram ni al modelo: no hacen falta claves y no cuestan.
 
 ## Estructura del repositorio
 
@@ -168,10 +192,13 @@ tizapp/
     CONTEXTO.md      el reto, las alternativas y las decisiones
     DESPUES_DEL_EVENTO.md
     diagramas/       los diagramas de la arquitectura como imágenes
-  infra/             plantilla de CloudFormation
-  server/            (por construir) API, bot, agentes y reportes
-  player/            (por construir) juego del alumno
-  deska/             (por construir) panel de Deska
+  infra/             plantilla de CloudFormation, guion de despliegue y guion para poner las claves
+  server/            API, juego servido, notas, Excel y tablero; pruebas en server/tests
+    tizapp/agents/   los siete agentes, sus tipos de salida y el flujo que los ordena
+    tizapp/bot/      lo que el profesor escribe, toca y recibe en Telegram
+  player/            juego del alumno y hoja imprimible, sin framework
+  deska/             panel «Tablero del profe»
+  Dockerfile         una imagen para las dos funciones de Lambda
   .env.example
   LICENSE
 ```

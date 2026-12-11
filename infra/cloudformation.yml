@@ -3,8 +3,7 @@ Description: >-
   Tizapp: servicio web y trabajador de agentes (Lambda con imagen de contenedor),
   cola de trabajos, base PostgreSQL, almacenamiento privado y reloj de cierres.
 
-# Estado: validada en sintaxis con "aws cloudformation validate-template".
-# Aún no se ha desplegado: falta la imagen del servidor. Ver docs/AWS.md.
+# Desplegada con infra/desplegar.sh. Ver docs/AWS.md.
 
 Parameters:
   ImagenUri:
@@ -163,8 +162,10 @@ Resources:
       PackageType: Image
       Code: {ImageUri: !Ref ImagenUri}
       Role: !GetAtt RolFunciones.Arn
-      MemorySize: 1024
-      Timeout: 30
+      # La web responde en milisegundos; el margen es para el único camino lento: armar el PDF de
+      # la hoja si el trabajador aún no lo dejó listo (abrir el navegador en frío tarda).
+      MemorySize: 2048
+      Timeout: 90
       Environment:
         Variables:
           TIZAPP_ENTORNO: aws

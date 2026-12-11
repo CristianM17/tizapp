@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Hoja para imprimir</title>
+  <link rel="icon" href="/static/favicon.svg">
+  <style>
+    :root { --tinta: #111; --suave: #555; --borde: #999; --acento: #666; --tarjeta: #fff; --fondo: #fff; }
+    * { box-sizing: border-box; }
+    body { margin: 0 auto; padding: 24px; max-width: 820px; color: var(--tinta); font: 15px/1.4 system-ui, "Segoe UI", Arial, sans-serif; }
+    header { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; border-bottom: 2px solid var(--tinta); padding-bottom: 10px; margin-bottom: 14px; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    h2 { font-size: 15px; margin: 18px 0 8px; padding: 3px 8px; background: #eee; }
+    .datos { display: flex; gap: 22px; margin-top: 10px; }
+    .datos span { display: inline-block; border-bottom: 1px solid var(--tinta); min-width: 220px; height: 22px; }
+    .qr { text-align: center; font-size: 11px; color: var(--suave); }
+    .qr img { width: 92px; height: 92px; display: block; }
+    ol.preguntas { list-style: none; padding: 0; margin: 0; }
+    .pregunta { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; padding: 9px 0; border-bottom: 1px dashed var(--borde); break-inside: avoid; }
+    .pregunta p { margin: 0 0 6px; font-weight: 600; }
+    .opciones { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 22px; }
+    .opciones li { display: flex; align-items: center; gap: 7px; }
+    .burbuja { width: 20px; height: 20px; border: 1.5px solid var(--tinta); border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+    .dibujo { margin: 0; width: 150px; }
+    .dibujo-circulo { width: 78px; }
+    .dibujo svg { width: 100%; height: auto; display: block; }
+    .d-lleno { fill: #777; stroke: #111; stroke-width: 2; stroke-linejoin: round; }
+    .d-vacio { fill: #fff; stroke: #111; stroke-width: 2; stroke-linejoin: round; }
+    .d-linea { stroke: #111; stroke-width: 2.5; stroke-linecap: round; }
+    .d-texto { fill: #111; font-size: 14px; font-weight: 700; }
+    .d-obj { fill: #fff; stroke: #111; stroke-width: 1; } .d-obj-si { fill: #777; } .d-cara { fill: #111; stroke: none; }
+    .pie { margin-top: 14px; font-size: 11px; color: var(--suave); }
+    .imprimir { margin: 0 0 16px; padding: 10px 16px; font: inherit; font-weight: 700; border: 2px solid var(--tinta); background: #fff; border-radius: 8px; cursor: pointer; }
+    @media print { .imprimir { display: none; } body { padding: 0; } }
+  </style>
+</head>
+<body>
+  <button class="imprimir" onclick="window.print()">Imprimir</button>
+  <div id="hoja"><p>Cargando la hoja…</p></div>
+  <script src="/static/dibujos.js"></script>
+  <script>
+    (async function () {
+      const codigo = decodeURIComponent(location.pathname.split("/").filter(Boolean)[1] || "");
+      const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const caja = document.getElementById("hoja");
+      try {
+        const r = await fetch(`/api/sesion/${encodeURIComponent(codigo)}/juego`);
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "No se pudo cargar la hoja.");
+        const { juego } = await r.json();
+        document.title = "Hoja: " + juego.meta.titulo;
+        let n = 0;
+        const niveles = juego.niveles.map((nivel) => `<h2>${esc(nivel.titulo)}</h2><ol class="preguntas">${nivel.preguntas.map((p) => {
+          n += 1;
+          return `<li class="pregunta"><div><p>${n}. ${esc(p.enunciado)}</p><ul class="opciones">${p.opciones.map((o, i) =>
+            `<li><span class="burbuja">${"ABCD"[i]}</span>${esc(o)}</li>`).join("")}</ul></div>${Dibujos.ilustracion(p.ilustracion)}</li>`;
+        }).join("")}</ol>`).join("");
+        caja.innerHTML = `<header><div><h1>${esc(juego.meta.titulo)}</h1><div>${esc(juego.meta.tema)} · ${n} preguntas · Rellena el círculo de tu respuesta</div>
+            <div class="datos"><div>Nombre: <span></span></div><div>Fecha: <span style="min-width:110px"></span></div></div></div>
+            <div class="qr"><img src="/qr/${encodeURIComponent(codigo)}.png" alt="Código QR del juego">Código ${esc(codigo)}</div></header>
+          ${niveles}<p class="pie">Tizapp · La clave de respuestas la tiene tu profe.</p>`;
+      } catch (e) {
+        caja.innerHTML = `<p>${esc(e.message)}</p>`;
+      }
+      window.hojaLista = true;
+    })();
+  </script>
+</body>
+</html>

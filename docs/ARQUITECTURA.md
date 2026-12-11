@@ -107,7 +107,7 @@ flowchart TB
 
 | Recurso | Configuración | Para qué |
 |---|---|---|
-| Lambda `tizapp-web` | Imagen de contenedor con Lambda Web Adapter, 1 GB, 30 s, Function URL pública | Sirve el juego, la API de sesión, el tablero y el webhook de Telegram. Responde rápido y deja lo lento en la cola |
+| Lambda `tizapp-web` | Imagen de contenedor con Lambda Web Adapter, 2 GB, 90 s, Function URL pública | Sirve el juego, la API de sesión, el tablero y el webhook de Telegram. Responde rápido y deja lo lento en la cola |
 | Lambda `tizapp-agentes` | La misma imagen, 3 GB, 900 s, disparada por SQS de a un mensaje | Corre a los agentes, transcribe, prueba el juego con Playwright, genera el Excel y el PDF, y escribe al profesor |
 | SQS `tizapp-trabajos` | Visibilidad de 960 s, dos intentos, cola de fallos | Separa "recibir" de "trabajar": Telegram recibe su 200 al instante y el trabajo largo corre aparte |
 | EventBridge | Una regla cada minuto que deja un mensaje `reloj` en la cola | Cierra las sesiones que llegaron a su hora límite |
@@ -282,7 +282,7 @@ flowchart TD
     con --> contrato{"¿Cumple el<br/>contrato?"}
     contrato -- "no" --> con
     contrato -- "sí" --> pro["Probador<br/>juega en un navegador"]
-    pro -- "encontró fallos<br/>(máximo 2 veces)" --> con
+    pro -- "objeta una pregunta<br/>(una vez)" --> ped
     pro -- "sin fallos" --> revision["Vista previa al profesor"]
     revision -- "pide un cambio" --> ped
     revision -- "aprueba" --> publicado["Publicado: enlace, QR y hoja"]
@@ -298,14 +298,16 @@ Reglas del flujo:
 
 - El orden lo lleva el código; cada agente decide dentro de su paso. Si un agente falla la validación, se le devuelve el error y reintenta, máximo dos veces. Si persiste, el profesor recibe un aviso claro en lugar de un juego dudoso.
 - El Validador no ve la respuesta del Pedagogo. Resolver a ciegas y comparar evita que confirme lo que le dijeron.
-- El Probador es el único que maneja herramientas en ciclo (abrir, leer la pantalla, tocar, capturar). Tiene tope de pasos y, si no logra terminar, un recorrido fijo por la API verifica que cada pregunta se pueda responder.
+- El Probador es el único que maneja herramientas en ciclo (mirar la pantalla, tocar, escribir, informar). Tiene tope de pasos y de tiempo; si no logra terminar, o no hay modelo, un recorrido fijo en el mismo navegador comprueba que el juego se pueda jugar hasta el final. Si objeta una pregunta, vuelve al Pedagogo una sola vez.
+- Cada paso deja su resultado en el almacén (`solicitudes/<id>/<paso>.json`). Si el trabajo se corta y la cola lo vuelve a entregar, continúa desde el último paso guardado en lugar de repetir llamadas al modelo.
+- Al Analista no le llegan los nombres de los niños: van como "Alumno 1", "Alumno 2" y el código los vuelve a poner en el reporte.
 - Cada ejecución guarda entrada, salida, duración y resultado en `ejecuciones_agentes`. De ahí salen la bitácora del chat y el material para el video.
 
 ### 5.3 Notas para quien programe los agentes
 
 Los agentes usan el SDK oficial de Anthropic para Python. Cuatro cosas que evitan errores con los modelos actuales:
 
-- **Salida estructurada con `client.messages.parse(...)`** y un modelo de pydantic en `output_format`. La respuesta llega validada en `response.parsed_output`. Los modelos de pydantic de `server/tizapp/schema` son la misma fuente del contrato.
+- **Salida estructurada con `client.messages.parse(...)`** y un modelo de pydantic en `output_format`. La respuesta llega validada en `response.parsed_output`. Los tipos están en `server/tizapp/agents/esquemas.py`, con todos los campos obligatorios y sin límites numéricos; los límites del contrato los aplica el Constructor en código.
 - **No se puede forzar una herramienta** (`tool_choice` de tipo `any` o `tool` devuelve 400 en Claude Opus 5.5). Para obtener JSON se usa la salida estructurada; para el Probador, `tool_choice` automático y la instrucción en el mensaje.
 - **No se envía `temperature`, `top_p` ni `top_k`**, ni se rellena el turno del asistente. La profundidad se gradúa con `output_config={"effort": ...}`; el razonamiento es adaptativo y no se configura.
 - **Antes de leer el contenido, revisar `stop_reason`.** Si es `refusal` o `max_tokens`, el paso se trata como fallido y entra al reintento.
@@ -505,7 +507,10 @@ erDiagram
 | `POST /api/sesion/{codigo}/respuesta` | Alumno | Guarda una respuesta y devuelve acierto y retroalimentación si la categoría lo permite |
 | `POST /api/sesion/{codigo}/lote` | Alumno | Recibe las respuestas guardadas en el teléfono y marca el intento como completo |
 | `GET /vista/{token}` | Profesor y Probador | Vista previa; no registra resultados |
-| `GET /hoja/{codigo}.pdf` | Profesor | Hoja imprimible |
+| `GET /api/vista/{token}/juego` y `POST /api/vista/{token}/respuesta` | Vista previa | El juego y la corrección de cada respuesta, sin guardar nada |
+| `GET /hoja/{codigo}` y `GET /hoja/{codigo}.pdf` | Profesor | Hoja imprimible: la página y su PDF |
+| `GET /qr/{codigo}.png` | Profesor | Código QR con el enlace del juego |
+| `GET /` | Alumno | Página para escribir el código a mano |
 | `GET /api/tablero/{token}` | Bot y panel de Deska | Avance de la sesión: quién terminó y cuánto falta. Solo lectura |
 | `GET /healthz` | Lambda Web Adapter | Comprobación de arranque |
 

@@ -27,6 +27,11 @@ Estás en la vista previa del profesor: después de cada respuesta el juego mues
 Úsalo para comprobar que la respuesta marcada es de verdad la correcta. Responde algunas preguntas bien y \
 otras mal a propósito, para ver los dos caminos.
 
+Algunos niveles son minijuegos: las opciones caen del cielo o suben en globos en vez de estar en una lista, \
+y el niño las alcanza jugando. Para ti es igual: la pantalla te dice qué minijuego es y cuáles son las \
+opciones, y respondes con la herramienta responder. Fíjate en que cada opción sea corta y se entienda sola, \
+porque el niño la lee mientras se mueve.
+
 Tus herramientas: mirar (qué hay en pantalla), tocar (un botón, por su texto), responder (elige una opción \
 de la pregunta, te dice qué marcó el juego como correcto y pasa a la pantalla siguiente), escribir (en el \
 campo de texto) e informar. Cada herramienta te devuelve la pantalla que quedó, así que no hace falta mirar \
@@ -48,11 +53,14 @@ _LEER = r"""() => {
   const marcada = app.querySelector('.opcion.correcta');
   const elegida = app.querySelector('.opcion.elegida');
   const estado = {
-    pantalla: limpio(app.className.replace('app', '')) || 'cargando',
+    pantalla: limpio(app.className.replace('app', '')).split(' ')[0] || 'cargando',
     texto: app.innerText.replace(/\n{2,}/g, '\n').slice(0, 900),
     campo_de_texto: !!app.querySelector('input'),
     botones: [...app.querySelectorAll('button')].filter(visible).map(b => (b.disabled ? '(inactivo) ' : '') + nombre(b)),
   };
+  const arena = app.querySelector('.arena');
+  if (app.querySelector('.opcion')) estado.opciones = [...app.querySelectorAll('.opcion')].map(opcion);
+  if (arena) estado.minijuego = arena.classList.contains('m-globos') ? 'globos' : 'atrapar';
   if (dibujo) estado.dibujo = dibujo.getAttribute('aria-label');
   if (elegida) estado.elegiste = opcion(elegida);
   if (marcada) estado.el_juego_marca_como_correcta = opcion(marcada);
@@ -143,7 +151,11 @@ def _herramientas(partida: _Partida):
         """
         if "pregunta" not in partida.leer()["pantalla"] or not partida.pagina.evaluate(_TOCAR, opcion):
             return json.dumps({"error": f"No hay una opción activa con el texto «{opcion}».", **partida.leer()}, ensure_ascii=False)
-        partida.pagina.wait_for_timeout(450)
+        try:
+            partida.pagina.wait_for_selector("#seguir", timeout=6000)      # el juego ya recibió el veredicto
+        except Exception:
+            pass
+        partida.pagina.wait_for_timeout(150)
         tras = partida.leer()
         al_responder = {k: tras.get(k) for k in ("elegiste", "el_juego_marca_como_correcta", "mensaje_del_juego")}
         if partida.pagina.evaluate(_TOCAR, "Siguiente") or partida.pagina.evaluate(_TOCAR, "Terminar"):
@@ -211,10 +223,9 @@ def recorrido_fijo(partida: _Partida) -> list[str]:
             selector = "#seguir" if respondida else ".opcion:not(:disabled)"
         else:
             selector = "#empezar, #vamos"
-        boton = partida.pagina.query_selector(selector)
-        if boton is None:
+        # El clic va por el documento y no por el puntero: en un minijuego las opciones se mueven.
+        if not partida.pagina.evaluate("s => { const b = document.querySelector(s); if (b) b.click(); return !!b; }", selector):
             return [f"El juego se detuvo en la pantalla «{estado['pantalla']}» con los botones {activos}."]
-        boton.click()
         partida.pagina.wait_for_timeout(350)
     return ["El juego no llegó a la pantalla final."]
 

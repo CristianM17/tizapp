@@ -1,11 +1,13 @@
 /* Tizapp: el juego del alumno. Sin framework y sin dependencias.
    - Dibuja lo que llega en el JSON público; las respuestas correctas no están aquí.
    - Cada respuesta se guarda en el teléfono y se envía; si no hay red, se reintenta al final.
-   - Modos: individual, salón (una pantalla, equipos por turnos) y vista previa (no guarda nada). */
+   - Modos: individual, salón (una pantalla, equipos por turnos) y vista previa (no guarda nada).
+   - Cada nivel se responde con botones o con un minijuego (minijuegos.js); la respuesta que viaja es la misma. */
 (function () {
   "use strict";
 
   const D = window.Dibujos;
+  const M = window.Minijuegos;
   const app = document.getElementById("app");
   const partes = location.pathname.split("/").filter(Boolean);
   const VISTA = partes[0] === "vista";
@@ -18,6 +20,7 @@
   let juego, sesion, preguntas, salon, evaluacion;
   let estado = null;          // lo que se guarda en el teléfono
   let reloj = null;
+  let mini = null;            // el minijuego que está corriendo, si la pregunta se juega así
 
   // ---------- utilidades ----------
 
@@ -45,6 +48,7 @@
   }
 
   function pintar(html, clase = "") {
+    if (mini) { mini.detener(); mini = null; }
     app.className = `app ${clase}`;
     app.innerHTML = html;
     window.scrollTo(0, 0);
@@ -61,6 +65,77 @@
     speechSynthesis.speak(voz);
   }
   const callar = () => "speechSynthesis" in window && speechSynthesis.cancel();
+
+  // ---------- sonidos, confeti y estrellas ----------
+
+  let audio = null;
+  const conSonido = () => { try { return localStorage.getItem("tizapp:sonido") !== "no"; } catch (e) { return true; } };
+  const NOTAS = { bien: [[523, 0], [784, 0.11]], mal: [[196, 0]], toque: [[660, 0]], final: [[523, 0], [659, 0.12], [784, 0.24], [1047, 0.36]] };
+
+  function sonar(tipo) {
+    if (!conSonido()) return;
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      NOTAS[tipo].forEach(([frecuencia, cuando]) => {
+        const onda = audio.createOscillator(), volumen = audio.createGain();
+        const t = audio.currentTime + cuando;
+        onda.type = tipo === "mal" ? "triangle" : "sine";
+        onda.frequency.value = frecuencia;
+        volumen.gain.setValueAtTime(0.0001, t);
+        volumen.gain.exponentialRampToValueAtTime(0.15, t + 0.02);
+        volumen.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+        onda.connect(volumen).connect(audio.destination);
+        onda.start(t);
+        onda.stop(t + 0.26);
+      });
+    } catch (e) { /* un teléfono sin audio no detiene el juego */ }
+  }
+
+  const botonSonido = () => `<button class="chip" id="sonido" type="button" aria-pressed="${conSonido()}">${D.icono(conSonido() ? "sonido" : "mudo")}<span class="solo-lector">Sonido</span></button>`;
+  function activarBotonSonido() {
+    const b = document.getElementById("sonido");
+    if (!b) return;
+    b.onclick = () => {
+      try { localStorage.setItem("tizapp:sonido", conSonido() ? "no" : "si"); } catch (e) { /* nada */ }
+      b.outerHTML = botonSonido();
+      activarBotonSonido();
+      sonar("toque");
+    };
+  }
+
+  function confeti(desde, cuantos = 26) {
+    if (M && M.sinMovimiento()) return;
+    const r = desde.getBoundingClientRect();
+    const capa = document.createElement("div");
+    capa.className = "confeti";
+    capa.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < cuantos; i++) {
+      const papel = document.createElement("i");
+      papel.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;--x:${(Math.random() * 2 - 1) * 150}px;--y:${-50 - Math.random() * 170}px;--g:${Math.random() * 540 - 270}deg;--c:var(--c${i % 4});animation-delay:${Math.random() * 90}ms`;
+      capa.appendChild(papel);
+    }
+    document.body.appendChild(capa);
+    setTimeout(() => capa.remove(), 1500);
+  }
+
+  // Estrellas ganadas hasta ahora. En una evaluación el niño no sabe si acertó, así que no se muestran.
+  const seVeElResultado = () => !evaluacion || VISTA;
+  const estrellas = () => Object.values(estado.respuestas).filter((r) => r.veredicto && r.veredicto.correcta).length;
+  function racha() {
+    let seguidas = 0;
+    for (const p of preguntas) {
+      const r = estado.respuestas[p.id];
+      if (!r) break;
+      seguidas = r.veredicto && r.veredicto.correcta ? seguidas + 1 : 0;
+    }
+    return seguidas;
+  }
+
+  // Cómo se responde una pregunta: con el minijuego de su nivel, o con botones si no cabe o el niño lo pidió.
+  function modoDe(p) {
+    const nombre = juego.niveles[p.nivel].minijuego;
+    return M && nombre && !estado.conBotones && M.disponible(nombre, p.opciones) ? nombre : "botones";
+  }
 
   // ---------- arranque ----------
 
@@ -225,12 +300,14 @@
 
   function pantallaNivel(indice) {
     const nivel = juego.niveles[preguntas[indice].nivel];
+    const modo = modoDe(preguntas[indice]);
     callar();
     pintar(`${cabecera()}<main class="contenido"><div class="tarjeta">
         <p class="etiqueta">Nivel ${preguntas[indice].nivel + 1} de ${juego.niveles.length}</p>
         <h1>${esc(nivel.titulo)}</h1>
         ${nivel.explicacion && !evaluacion ? `<p class="explicacion">${esc(nivel.explicacion)}</p>` : ""}
-        <button class="boton" id="vamos" data-foco>Vamos</button>
+        ${modo === "botones" ? "" : `<div class="como-jugar"><div class="como-mascota">${D.mascota(juego.tema_visual.mascota)}</div><p><b>${M.NOMBRE[modo]}.</b> ${M.COMO[modo]}</p></div>`}
+        <button class="boton" id="vamos" data-foco>${modo === "botones" ? "Vamos" : "A jugar"}</button>
       </div></main>`, "nivel");
     document.getElementById("vamos").onclick = () => pantallaPregunta(indice);
   }
@@ -257,25 +334,32 @@
     const turno = salon ? `<p class="turno" style="--color:${COLORES_EQUIPO[quien]}">Turno de <b>${esc(estado.jugadores[quien].nombre)}</b></p>` : "";
     const tiempo = segundosRestantes() === null ? "" : `<span class="tiempo">${D.icono("reloj")}<span id="tiempo"></span></span>`;
     const hayPistas = !evaluacion && p.pistas && p.pistas.length;
+    const modo = modoDe(p);
+    const jugando = modo !== "botones";
+    const ganadas = seVeElResultado() ? `<span class="chip" id="estrellas" aria-label="${estrellas()} estrellas">${D.icono("estrella")}<b>${estrellas()}</b></span>` : "";
     pintar(`<header class="barra">${D.escenario(juego.tema_visual.escenario)}
-        <div class="barra-fila"><span class="etiqueta">Pregunta ${indice + 1} de ${preguntas.length}</span>${tiempo}</div>
+        <div class="barra-fila"><span class="etiqueta">Pregunta ${indice + 1} de ${preguntas.length}</span><span class="barra-chips">${ganadas}${tiempo}${botonSonido()}</span></div>
         ${camino(indice)}
       </header>
       <main class="contenido">${turno}
         <div class="tarjeta">
-          <h2 class="enunciado" id="enunciado" tabindex="-1" data-foco>${esc(p.enunciado)}</h2>
-          ${D.ilustracion(p.ilustracion)}
+          <div class="planteo">
+            <h2 class="enunciado" id="enunciado" tabindex="-1" data-foco>${esc(p.enunciado)}</h2>
+            ${D.ilustracion(p.ilustracion)}
+          </div>
           <div class="ayudas">
             ${juego.meta.lectura_en_voz_alta && "speechSynthesis" in window ? `<button class="boton-suave" id="escuchar" type="button">${D.icono("sonido")}Escuchar</button>` : ""}
             ${hayPistas ? `<button class="boton-suave" id="pista" type="button">${D.icono("pista")}Dame una pista</button>` : ""}
           </div>
           <ol class="pistas" id="pistas"></ol>
-          <div class="opciones ${p.tipo}" role="group" aria-labelledby="enunciado">
-            ${p.opciones.map((o, i) => `<button class="opcion" data-i="${i}"><span class="letra">${LETRAS[i]}</span><span>${esc(o)}</span></button>`).join("")}
+          <div class="opciones ${p.tipo}${jugando ? ` arena m-${modo}` : ""}" role="group" aria-labelledby="enunciado">
+            ${jugando ? `${D.escenario(juego.tema_visual.escenario)}<p class="arena-ayuda">${M.AYUDA[modo]}</p><div class="arena-mascota">${D.mascota(juego.tema_visual.mascota)}</div>` : ""}
+            ${p.opciones.map((o, i) => `<button class="opcion t-${o.length <= 3 ? "corto" : o.length <= 6 ? "medio" : "largo"}" data-i="${i}"><span class="letra">${LETRAS[i]}</span><span>${esc(o)}</span></button>`).join("")}
           </div>
           <div id="resultado" class="resultado" role="status"></div>
+          ${jugando ? `<button class="enlace" id="conbotones" type="button">Prefiero responder con botones</button>` : ""}
         </div>
-      </main>`, "pregunta");
+      </main>`, jugando ? "pregunta con-juego" : "pregunta");
     pintarTiempo();
 
     const escuchar = document.getElementById("escuchar");
@@ -287,6 +371,19 @@
       if (pistas >= p.pistas.length) pista.hidden = true;
     };
 
+    activarBotonSonido();
+    if (jugando) {
+      // En una evaluación se confirma lo atrapado: la nota mide lo que el niño sabe, no su puntería.
+      const arena = app.querySelector(".arena");
+      if (arena.getBoundingClientRect().bottom > window.innerHeight) arena.scrollIntoView({ block: "end" });
+      mini = M.iniciar(modo, arena, {
+        edad: juego.meta.edad,
+        confirmar: evaluacion && !VISTA,
+        alElegir: (i) => responder(indice, i, Date.now() - inicio, pistas),
+      });
+      document.getElementById("conbotones").onclick = () => { estado.conBotones = true; guardar(); pantallaPregunta(indice); };
+      return;
+    }
     app.querySelectorAll(".opcion").forEach((boton) => {
       boton.onclick = () => responder(indice, Number(boton.dataset.i), Date.now() - inicio, pistas);
     });
@@ -298,7 +395,11 @@
     const botones = [...app.querySelectorAll(".opcion")];
     botones.forEach((b) => { b.disabled = true; });
     botones[opcion].classList.add("elegida");
+    const conbotones = document.getElementById("conbotones");
+    if (conbotones) conbotones.hidden = true;
+    if (mini) mini.detener(opcion);
     callar();
+    sonar("toque");
 
     const registro = { opcion, tiempo_ms, pistas, jugador: quien, enviada: false };
     estado.respuestas[p.id] = registro;
@@ -322,12 +423,23 @@
     if (veredicto && veredicto.correcta !== undefined && (!evaluacion || VISTA)) {
       botones[veredicto.correcta_idx].classList.add("correcta");
       if (!veredicto.correcta) botones[opcion].classList.add("incorrecta");
-      caja.innerHTML = `<p class="${veredicto.correcta ? "bien" : "mal"}">${D.icono(veredicto.correcta ? "bien" : "mal")}<span>${esc(veredicto.retroalimentacion || (veredicto.correcta ? "Correcto." : "Esa no era."))}</span></p>${siguiente}`;
+      const seguidas = racha();
+      const animo = veredicto.correcta && seguidas >= 2 ? `<p class="racha">${seguidas} seguidas. ¡Vas con todo!</p>` : "";
+      caja.innerHTML = `<p class="${veredicto.correcta ? "bien" : "mal"}">${D.icono(veredicto.correcta ? "bien" : "mal")}<span>${esc(veredicto.retroalimentacion || (veredicto.correcta ? "Correcto." : "Esa no era."))}</span></p>${animo}${siguiente}`;
+      sonar(veredicto.correcta ? "bien" : "mal");
+      if (mini) mini.celebrar(veredicto.correcta);
+      const marcador = document.getElementById("estrellas");
+      if (marcador) {
+        marcador.querySelector("b").textContent = estrellas();
+        marcador.setAttribute("aria-label", `${estrellas()} estrellas`);
+        if (veredicto.correcta) { marcador.classList.add("sube"); confeti(botones[veredicto.correcta_idx]); }
+      }
     } else {
       caja.innerHTML = `<p class="guardada">${veredicto ? "Respuesta guardada." : "Respuesta guardada en este teléfono."}</p>${siguiente}`;
     }
     const seguir = document.getElementById("seguir");
     seguir.focus({ preventScroll: true });
+    if (seguir.getBoundingClientRect().bottom > window.innerHeight) seguir.scrollIntoView({ block: "end", behavior: "smooth" });
     seguir.onclick = continuar;
   }
 
@@ -416,6 +528,12 @@
         <button class="boton-suave" id="otra">${VISTA ? "Probar otra vez" : "Jugar otra vez"}</button>
       </div>${repaso ? `<div class="tarjeta">${repaso}</div>` : ""}</main>`, "final");
     document.getElementById("otra").onclick = () => { borrar(); estado = null; pantallaBienvenida(); };
+    if (!estado.celebrado) {
+      estado.celebrado = true;
+      guardar();
+      sonar("final");
+      confeti(app.querySelector(".portada-mascota"), 40);
+    }
   }
 
   iniciar();

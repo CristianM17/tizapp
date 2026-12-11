@@ -22,6 +22,7 @@
       "id": "n1",
       "titulo": "Mismo entero, pedazos distintos",
       "explicacion": "Cuando partes lo mismo en más pedazos, cada pedazo queda más pequeño. Por eso 1/4 es menos que 1/2.",
+      "minijuego": "atrapar",
       "preguntas": [
         {
           "id": "p1",

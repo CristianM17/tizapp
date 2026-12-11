@@ -34,6 +34,7 @@ Kahoot, Wordwall o MagicSchool ayudan a hacer la actividad. Ninguna de las herra
 | | Generadores de quizzes | Tizapp |
 |---|---|---|
 | Cómo se pide | Formulario o editor pregunta por pregunta | Un audio, un texto o una foto |
+| Cómo responde el niño | Toca una opción de una lista | Juega: mueve su mascota para atrapar la respuesta que cae o revienta el globo que la lleva |
 | Quién verifica las preguntas | El profesor, a mano | Un agente que las resuelve a ciegas y el profesor aprueba |
 | Quién prueba que funcione | Nadie | Un agente que lo juega en un navegador |
 | Qué recibe el profesor al final | Un puntaje | Excel con notas, análisis por tema y qué hacer con cada niño |
@@ -42,6 +43,22 @@ Kahoot, Wordwall o MagicSchool ayudan a hacer la actividad. Ninguna de las herra
 
 El análisis completo de alternativas está en [docs/CONTEXTO.md](docs/CONTEXTO.md).
 
+### El niño juega, no llena un cuestionario
+
+![Los minijuegos: atrapar la respuesta y reventar el globo](docs/capturas/minijuegos.png)
+
+Cada nivel se responde con un minijuego que elige el Constructor según lo que se pregunta:
+
+- **Atrapa la respuesta.** Las opciones caen del cielo. El niño mueve su mascota con el dedo, recibe la correcta y esquiva las demás.
+- **Revienta el globo.** Las opciones suben flotando y el niño toca el globo que lleva la correcta.
+- **Botones.** La lista de siempre, para las preguntas que piden leer con calma o cuyas opciones son frases.
+
+Hay estrellas por cada acierto, racha, sonidos y confeti. Lo que no cambia es lo que le importa al profesor: cada jugada es una respuesta a una pregunta, el servidor la corrige y la nota sale igual. Tres cuidados para que el juego no dañe la medición:
+
+- En una **evaluación** lo atrapado se confirma («¿Tu respuesta es 3/4?»): la nota mide lo que el niño sabe, no su puntería. Tampoco se le dice si acertó.
+- Nada se atrapa solo: hasta que el niño no mueve la mascota, las respuestas pasan de largo.
+- Con teclado, lector de pantalla o el enlace «Prefiero responder con botones» se responde sin jugar, y si el dispositivo pide menos movimiento el juego usa botones.
+
 ## El equipo de agentes
 
 | Agente | Qué decide y hace |
@@ -49,7 +66,7 @@ El análisis completo de alternativas está en [docs/CONTEXTO.md](docs/CONTEXTO.
 | **Orquestador** | Entiende el audio, el texto o la foto y arma el pedido. Solo pregunta si falta algo imprescindible |
 | **Pedagogo** | Escribe objetivos, preguntas, pistas e ilustraciones según la edad |
 | **Validador** | Resuelve cada pregunta sin ver la respuesta y marca las ambiguas o mal planteadas |
-| **Constructor** | Arma el juego, lo valida contra el contrato y publica el borrador |
+| **Constructor** | Reparte las preguntas en niveles, elige el minijuego de cada uno, arma el juego y lo valida contra el contrato |
 | **Probador** | Abre un navegador, juega el juego completo y reporta fallos con capturas |
 | **Analista** | Tras el cierre, detecta patrones de error, agrupa alumnos y redacta las recomendaciones |
 | **Refuerzo** | Convierte cada grupo de errores en un juego nuevo y lo manda a aprobación |
@@ -79,7 +96,7 @@ Cómo se coordinan, qué recibe y entrega cada uno y cómo se reintentan los fal
 
 - Pedido por voz y texto, con la bitácora de los agentes en el chat.
 - Validador, Probador y aprobación del profesor antes de publicar.
-- Juego de aventura por niveles con ilustraciones, lectura en voz alta y respaldo ante mala conexión.
+- Juego de aventura por niveles con minijuegos (atrapar la respuesta, reventar el globo), ilustraciones, lectura en voz alta y respaldo ante mala conexión.
 - Enlace y QR, sin cuenta para el alumno.
 - Cierre de la sesión, notas y Excel en el mismo chat.
 - Análisis por alumno y juego de refuerzo con aprobación.
@@ -128,6 +145,7 @@ Todo el recorrido está escrito: del mensaje del profesor al juego revisado, de 
 |---|---|
 | Contrato del juego (`contrato/`) y sus dos ejemplos | Funciona, con verificador |
 | Juego del alumno (`player/`): celular, pantalla del salón por equipos, refuerzo con pistas, lectura en voz alta, sin conexión a mitad de partida | Funciona, probado en navegador |
+| Minijuegos (`player/minijuegos.js`): atrapar la respuesta y reventar el globo, con confirmación en las evaluaciones y paso a botones cuando una opción no cabe | Funciona, probado en navegador con el puntero y con teclado. Falta verlo en manos de niños: la velocidad por edad es una estimación |
 | API de la sesión: el servidor corrige y el navegador nunca recibe las respuestas | Funciona |
 | Notas, análisis por subtema, grupos de refuerzo y Excel de cinco hojas | Funciona |
 | Cierre por tiempo, por orden del profesor o cuando terminan todos | Funciona |
@@ -171,11 +189,11 @@ Pruebas:
 
 ```bash
 cd server
-python -m pytest                       # 48 pruebas; 7 abren un navegador de verdad
+python -m pytest                       # 52 pruebas; 10 abren un navegador de verdad
 python ../contrato/verificar.py        # los juegos de ejemplo cumplen el contrato
 ```
 
-Las pruebas de navegador juegan una partida completa en un celular simulado, cortan la conexión a la mitad, recorren el modo salón, generan el PDF y dejan que el Probador juegue con sus herramientas. Si no hay navegador instalado, se saltan solas. Ninguna prueba llama a Telegram ni al modelo: no hacen falta claves y no cuestan.
+Las pruebas de navegador juegan una partida completa en un celular simulado, atrapan una respuesta moviendo la mascota con el puntero, revientan un globo, cortan la conexión a la mitad, recorren el modo salón, generan el PDF y dejan que el Probador juegue con sus herramientas. Si no hay navegador instalado, se saltan solas. Ninguna prueba llama a Telegram ni al modelo: no hacen falta claves y no cuestan.
 
 ## Estructura del repositorio
 
@@ -196,7 +214,7 @@ tizapp/
   server/            API, juego servido, notas, Excel y tablero; pruebas en server/tests
     tizapp/agents/   los siete agentes, sus tipos de salida y el flujo que los ordena
     tizapp/bot/      lo que el profesor escribe, toca y recibe en Telegram
-  player/            juego del alumno y hoja imprimible, sin framework
+  player/            juego del alumno, minijuegos y hoja imprimible, sin framework
   deska/             panel «Tablero del profe»
   Dockerfile         una imagen para las dos funciones de Lambda
   .env.example

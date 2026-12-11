@@ -179,7 +179,7 @@ def test_un_juego_que_no_cumple_el_contrato_no_entra(entorno):
 
 def test_paginas_y_qr(cliente, publicar):
     codigo, _, vista = publicar()
-    for ruta in (f"/g/{codigo}", f"/vista/{vista}", f"/hoja/{codigo}", "/", "/static/juego.js", "/static/dibujos.js", "/static/juego.css", "/healthz"):
+    for ruta in (f"/g/{codigo}", f"/vista/{vista}", f"/hoja/{codigo}", "/", "/static/juego.js", "/static/minijuegos.js", "/static/dibujos.js", "/static/juego.css", "/healthz"):
         assert cliente.get(ruta).status_code == 200, ruta
     qr = cliente.get(f"/qr/{codigo}.png")
     assert qr.headers["content-type"] == "image/png" and qr.content[:8] == b"\x89PNG\r\n\x1a\n"

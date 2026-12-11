@@ -1,15 +1,12 @@
 """Trabajos largos: lo que la función web deja en la cola y ejecuta el trabajador.
 
-Cada trabajo es un diccionario {"tipo": ..., ...}. Para sumar uno nuevo (por ejemplo "crear_juego",
-del frente de agentes) basta registrarlo con @trabajo("nombre").
+Cada trabajo es un diccionario {"tipo": ..., ...}. Para sumar uno nuevo basta registrarlo con
+@trabajo("nombre").
 """
 import logging
 from collections.abc import Callable
 
-from tizapp.almacen import almacen
 from tizapp.db import sesion_db
-from tizapp.notificador import notificador
-from tizapp.report import analisis, datos as datos_mod
 from tizapp.servicios import sesiones
 
 log = logging.getLogger("tizapp.trabajos")
@@ -32,20 +29,35 @@ def ejecutar(mensaje: dict) -> None:
 
 @trabajo("cerrar_sesion")
 def cerrar_sesion(mensaje: dict) -> None:
-    """Cierra, calcula notas, arma el Excel y se lo entrega al profesor."""
-    with sesion_db() as db:
-        sesion = sesiones.buscar(db, mensaje["codigo"])
-        if sesion is None:
-            raise ValueError(f"No existe la sesión {mensaje['codigo']}")
-        ya_enviado = sesion.estado == "cerrada" and not mensaje.get("reenviar")
-        reporte = sesiones.cerrar(db, sesion, mensaje.get("por", "profesor"))
-        if ya_enviado and reporte.enviado_en:
-            return
-        texto = analisis.texto_resumen(datos_mod.de_sesion(sesion))
-        chat = sesion.juego.profesor.telegram_chat_id
-        notificador().documento(chat, reporte.nombre_archivo, almacen().leer(reporte.ruta), texto)
-        from tizapp.db.modelos import ahora
-        reporte.enviado_en = ahora()
+    """Cierra, calcula notas, pide el análisis, arma el Excel y se lo entrega al profesor."""
+    from tizapp.agents import flujo
+
+    flujo.cerrar_sesion(mensaje["codigo"], mensaje.get("por", "profesor"), bool(mensaje.get("reenviar")))
+
+
+@trabajo("crear_juego")
+def crear_juego(mensaje: dict) -> None:
+    """Del pedido del profesor a la vista previa: Orquestador, Pedagogo, Validador, Constructor y Probador."""
+    from tizapp.agents import flujo
+
+    flujo.crear_juego(mensaje["solicitud_id"])
+
+
+@trabajo("crear_refuerzo")
+def crear_refuerzo(mensaje: dict) -> None:
+    """Un juego corto para el grupo de niños que comparte un error."""
+    from tizapp.agents import flujo
+
+    flujo.crear_refuerzo(mensaje["solicitud_id"])
+
+
+@trabajo("probar_juego")
+def probar_juego(mensaje: dict) -> None:
+    """Recorre un borrador en el navegador, sin modelo. Sirve para comprobar el navegador del servicio."""
+    from tizapp.agents import probador
+
+    resultado, _ = probador.probar(mensaje["token"], int(mensaje.get("edad", 9)), con_agente=False)
+    log.info("Prueba del juego %s: %s", mensaje["token"][:6], resultado)
 
 
 @trabajo("reloj")

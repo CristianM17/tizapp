@@ -144,6 +144,9 @@ def lote(codigo: str, entrada: LoteEntrada, db: Session = Depends(dep_db)):
     db.commit()
     if todos:
         cola.encolar({"tipo": "cerrar_sesion", "codigo": sesion.codigo, "por": "todos"})
+    if sesion.mensaje_tablero_id is not None:
+        from tizapp.bot.manejador import actualizar_tablero
+        actualizar_tablero(sesion)
     return {"aciertos": sum(1 for d in detalle if d["correcta"]), "total": len(ids), "detalle": detalle}
 
 

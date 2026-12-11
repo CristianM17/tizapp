@@ -1,4 +1,5 @@
-"""La aplicación web: juego estático, API de sesión, tablero y entrada de la cola."""
+"""La aplicación web: juego estático, API de sesión, tablero, webhook de Telegram y entrada de la cola."""
+import hmac
 import json
 import logging
 import threading
@@ -15,6 +16,8 @@ from tizapp.api import alumno, profesor
 from tizapp.config import RAIZ, config
 from tizapp.db import crear_tablas
 
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)      # sus líneas llevan la dirección del bot, con el token
 log = logging.getLogger("tizapp")
 PLAYER = RAIZ / "player"
 
@@ -38,6 +41,9 @@ async def _vida(app: FastAPI):
     crear_tablas()
     if c.es_local and app.state.reloj:
         threading.Thread(target=_reloj_local, daemon=True).start()
+        if c.telegram_token:
+            from tizapp.bot import sondeo
+            threading.Thread(target=sondeo.sondear, daemon=True).start()
     yield
 
 
@@ -74,6 +80,21 @@ def crear_app(reloj: bool = True) -> FastAPI:
     @app.get("/favicon.ico", include_in_schema=False)
     def favicon():
         return RedirectResponse("/static/favicon.svg")
+
+    @app.post("/telegram/webhook", include_in_schema=False)
+    async def telegram(request: Request):
+        """Telegram entrega aquí cada mensaje y cada botón. Se responde 200 siempre: lo largo va a la cola."""
+        c = config()
+        secreto = request.headers.get("x-telegram-bot-api-secret-token", "")
+        if not c.webhook_secret or not hmac.compare_digest(secreto, c.webhook_secret):
+            raise HTTPException(403)
+        actualizacion = await request.json()
+        try:
+            from tizapp.bot import manejador
+            await run_in_threadpool(manejador.procesar, actualizacion)
+        except Exception:
+            log.exception("No se pudo atender la actualización %s", actualizacion.get("update_id"))
+        return {"ok": True}
 
     @app.post("/events", include_in_schema=False)
     async def eventos(request: Request):

@@ -19,6 +19,8 @@ class Profesor(Base):
     telegram_user_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
     telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger)
     nombre: Mapped[str] = mapped_column(String(80), default="")
+    # Qué espera el bot del próximo mensaje: "" | "cambio:<juego>"
+    estado_chat: Mapped[str] = mapped_column(String(40), default="")
     creado_en: Mapped[datetime] = mapped_column(DateTime, default=ahora)
 
 
@@ -30,8 +32,13 @@ class Solicitud(Base):
     origen: Mapped[str] = mapped_column(String(10), default="texto")      # voz | texto | foto
     texto: Mapped[str] = mapped_column(Text, default="")
     ruta_medio: Mapped[str | None] = mapped_column(String(200))
+    # recibida | esperando_dato | en_proceso | lista | fallida
     estado: Mapped[str] = mapped_column(String(20), default="recibida")
     paso_actual: Mapped[str] = mapped_column(String(30), default="")
+    mensaje_id: Mapped[int | None] = mapped_column(BigInteger)            # la burbuja de bitácora en el chat
+    datos: Mapped[str] = mapped_column(Text, default="{}")                # JSON: pedido interpretado, instrucción de cambio…
+
+    profesor: Mapped[Profesor] = relationship()
     creada_en: Mapped[datetime] = mapped_column(DateTime, default=ahora)
 
 
@@ -65,6 +72,7 @@ class Sesion(Base):
     cerrada_en: Mapped[datetime | None] = mapped_column(DateTime)
     esperados: Mapped[int | None] = mapped_column(Integer)
     cerrada_por: Mapped[str | None] = mapped_column(String(12))            # profesor | reloj | todos
+    mensaje_tablero_id: Mapped[int | None] = mapped_column(BigInteger)     # la burbuja del tablero en el chat
 
     juego: Mapped[Juego] = relationship(back_populates="sesiones")
     participantes: Mapped[list["Participante"]] = relationship(back_populates="sesion")
@@ -145,3 +153,10 @@ class EjecucionAgente(Base):
     tokens_entrada: Mapped[int] = mapped_column(Integer, default=0)
     tokens_salida: Mapped[int] = mapped_column(Integer, default=0)
     creada_en: Mapped[datetime] = mapped_column(DateTime, default=ahora)
+
+
+class ActualizacionTelegram(Base):
+    """Telegram reintenta un webhook que no recibió respuesta: cada actualización se atiende una vez."""
+    __tablename__ = "actualizaciones_telegram"
+    update_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    recibida_en: Mapped[datetime] = mapped_column(DateTime, default=ahora)

@@ -9,13 +9,18 @@
   "color": "#0f7b6c",
   "category": "productivity",
   "permissions": [],
-  "network": ["tizapp.example.com"],
+  "network": [
+    "73mc2i3mqiuzq46m4quv3l35tq0lfanu.lambda-url.us-east-1.on.aws"
+  ],
   "sdk": 1,
   "contributes": {
     "panel": {
       "entry": "index.html",
       "scope": "workspace",
-      "size": { "width": 360, "height": 460 }
+      "size": {
+        "width": 360,
+        "height": 460
+      }
     }
   }
 }

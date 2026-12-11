@@ -4,6 +4,7 @@ Los diagramas de Tizapp como imágenes, para presentaciones y para el video. La 
 
 | Imagen | Qué muestra | Fuente |
 |---|---|---|
+| `arquitectura-aws.png` | La arquitectura en AWS con los íconos oficiales, lista para presentaciones y para el video | [`fuente/arquitectura.js`](fuente/arquitectura.js), fiel a [`infra/cloudformation.yml`](../../infra/cloudformation.yml) |
 | `01-vista-general.png` | El recorrido completo, del pedido al refuerzo | [ARQUITECTURA.md, sección 2](../ARQUITECTURA.md#2-vista-general) |
 | `02-arquitectura-aws.png` | Los servicios de AWS y cómo se conectan | [ARQUITECTURA.md, sección 3](../ARQUITECTURA.md#3-arquitectura-en-aws) |
 | `03-secuencia-creacion.png` | Del pedido al juego publicado | [ARQUITECTURA.md, sección 4.1](../ARQUITECTURA.md#41-del-pedido-al-juego-publicado) |
@@ -15,3 +16,5 @@ Los diagramas de Tizapp como imágenes, para presentaciones y para el video. La 
 | `09-panel-de-deska.png` | Cómo obtiene sus datos el panel de Deska | [DESKA.md](../DESKA.md#los-7-puntos-tablero-del-profe) |
 
 Para exportar de nuevo, con [mermaid-cli](https://github.com/mermaid-js/mermaid-cli): guardar el bloque en un archivo `.mmd` y ejecutar `npx -p @mermaid-js/mermaid-cli mmdc -i diagrama.mmd -o diagrama.png -b white -s 2`.
+
+`arquitectura-aws.png` se genera aparte: los nodos y las flechas están en `fuente/arquitectura.js`, el estilo en `fuente/arquitectura.css` y los íconos de AWS en `fuente/iconos/`. Para regenerarla, con Playwright y Google Chrome instalados: `python docs/diagramas/fuente/generar.py`.

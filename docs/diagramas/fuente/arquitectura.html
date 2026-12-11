@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Arquitectura de Tizapp en AWS</title>
+<link rel="stylesheet" href="arquitectura.css">
+</head>
+<body>
+<div id="raiz"></div>
+<script src="arquitectura.js"></script>
+<script>
+  document.getElementById("raiz").innerHTML = Arquitectura.armar();
+  const imagenes = [...document.images];
+  Promise.all(imagenes.map((i) => i.complete ? null : new Promise((ok) => { i.onload = i.onerror = ok; })))
+    .then(() => { window.rotas = imagenes.filter((i) => !i.naturalWidth).map((i) => i.getAttribute("src")); window.listo = true; });
+</script>
+</body>
+</html>

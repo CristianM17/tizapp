@@ -101,23 +101,7 @@ Cómo se coordinan, qué recibe y entrega cada uno y cómo se reintentan los fal
 
 ## Arquitectura
 
-```mermaid
-flowchart TB
-    profe["Profesor<br/>Telegram"] --> tg["Telegram Bot API"]
-    ninos["Niños<br/>navegador"] --> url
-    tg --> url["Function URL · HTTPS"]
-    subgraph aws["AWS"]
-        url --> web["Lambda web<br/>API, juego y webhook"]
-        web --> cola["SQS"]
-        cola --> agentes["Lambda agentes<br/>Claude y Playwright"]
-        web --> rds[("RDS PostgreSQL")]
-        agentes --> rds
-        agentes --> s3[("S3")]
-        agentes --> tr["Transcribe"]
-    end
-    agentes --> claude["API de Claude"]
-    agentes --> tg
-```
+![Arquitectura de Tizapp en AWS](docs/diagramas/arquitectura-aws.png)
 
 Una sola imagen de contenedor, desplegada como servicio web y como trabajador de agentes. La función web responde al instante y deja el trabajo largo en una cola; la de agentes lo ejecuta y le escribe al profesor.
 

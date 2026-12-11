@@ -56,6 +56,10 @@ flowchart LR
 
 Todo corre en la cuenta personal de AWS del equipo, región `us-east-1`. Una sola imagen de contenedor se despliega dos veces: como servicio web y como trabajador de agentes.
 
+![Arquitectura de Tizapp en AWS](diagramas/arquitectura-aws.png)
+
+El mismo diagrama en Mermaid, para editarlo sin regenerar la imagen:
+
 ```mermaid
 flowchart TB
     profe["Profesor<br/>Telegram"]

@@ -13,6 +13,7 @@ Cómo llevar Tizapp a la cuenta de AWS del equipo, cómo comprobar que quedó bi
 | Cola y cierre automático | Al terminar los tres esperados, el trabajo viaja por SQS | Sesión cerrada, notas y Excel de 11 KB calculados en `tizapp-agentes` |
 | Navegador dentro de Lambda | Trabajo `probar_juego` por la cola | El recorrido jugó las nueve preguntas y guardó dos capturas en S3. En frío tardó 67 segundos |
 | Hoja imprimible en PDF | Trabajo `hacer_hoja` por la cola y, aparte, `GET /hoja/….pdf` sin prepararla antes | La cola la deja lista en 6 segundos y se descarga en menos de uno; armada en el momento por la función web tarda 5,5 segundos. Con 1 GB y 30 segundos la función web no alcanzaba: por eso tiene 2 GB y 90 segundos |
+| Minijuegos | Un navegador de celular contra la dirección pública: se movió la mascota hasta recibir la respuesta correcta y se tocó un globo | El juego marcó el acierto, sumó la estrella y pasó al nivel de globos sin errores en el navegador. El recorrido del Probador dentro de la función de agentes también llegó al final (68 segundos) |
 | Columnas nuevas sobre una base ya creada | Segundo despliegue | Cuatro columnas agregadas al arrancar, sin tocar datos |
 | Webhook de Telegram | `POST /telegram/webhook` sin el secreto | 403 |
 | Reloj | Registros de `tizapp-agentes` | Un trabajo `reloj` por minuto, de unos 10 ms |

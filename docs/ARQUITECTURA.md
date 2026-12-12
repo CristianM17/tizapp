@@ -66,7 +66,7 @@ flowchart TB
     ninos["Niños<br/>navegador"]
     panel["Panel de Deska"]
     tg["Telegram Bot API"]
-    claude["API de Claude"]
+    openai["API de OpenAI"]
 
     subgraph aws["AWS · us-east-1"]
         url["Function URL<br/>HTTPS público"]
@@ -99,7 +99,7 @@ flowchart TB
     agentes --> rds
     agentes --> s3
     agentes --> transcribe
-    agentes --> claude
+    agentes --> openai
     agentes -- "bitácora, QR, Excel" --> tg
 ```
 
@@ -114,7 +114,7 @@ flowchart TB
 | RDS PostgreSQL | `db.t4g.micro`, 20 GB, acceso público restringido por usuario y contraseña | Profesores, juegos, sesiones, respuestas y bitácora |
 | S3 `tizapp-<cuenta>` | Privado, cifrado, sin acceso público | `juegos/`, `medios/` (audios y fotos del profesor), `capturas/` del Probador, `hojas/` y `reportes/` |
 | Amazon Transcribe | Trabajo por lotes, `es-US`, audio OGG de Telegram | Voz a texto sin sumar otro proveedor ni otra clave |
-| Secrets Manager | Un secreto `tizapp/app` | Token del bot, clave de la API de Claude, contraseña de la base y secreto del webhook |
+| Secrets Manager | Un secreto `tizapp/app` | Token del bot, clave de la API de OpenAI, contraseña de la base y secreto del webhook |
 | ECR | Repositorio `tizapp` | La imagen que usan las dos funciones |
 | CloudWatch Logs | Retención de 14 días | Registros de las dos funciones |
 
@@ -123,8 +123,8 @@ flowchart TB
 - **Lambda con Function URL y no App Runner.** App Runner no acepta cuentas nuevas desde el 30 de abril de 2026 y, además, le quita CPU al contenedor cuando no hay una petición en curso, lo que frena el trabajo en segundo plano. La Function URL da HTTPS público sin comprar dominio, que es lo que piden el webhook de Telegram y el QR.
 - **Dos funciones con una sola imagen.** Lambda congela el proceso al responder, así que el trabajo de los agentes (minutos) no puede quedar "en segundo plano" dentro de la función web. La cola lo resuelve y de paso da reintentos. Con Lambda Web Adapter el evento de SQS llega a la aplicación como un `POST /events`: mismo código, mismo contenedor, dos formas de entrar.
 - **Sin CloudFront por ahora.** La cuenta es nueva y aún no lo tiene habilitado. El juego estático pesa poco y lo sirve la misma función; S3 queda privado y todo sale por la API.
-- **Sin Bedrock.** La cuenta no tiene acceso aprobado a los modelos de Anthropic en Bedrock; los agentes llaman a la API de Claude con el SDK oficial.
-- **RDS fuera de una VPC privada.** La función corre fuera de VPC para salir a internet sin NAT (Telegram y la API de Claude). La base queda pública con contraseña fuerte en Secrets Manager; es una decisión de evento, no de producción.
+- **Sin Bedrock.** Los agentes llaman a la API de OpenAI con el SDK oficial.
+- **RDS fuera de una VPC privada.** La función corre fuera de VPC para salir a internet sin NAT (Telegram y la API de OpenAI). La base queda pública con contraseña fuerte en Secrets Manager; es una decisión de evento, no de producción.
 
 ### Local y nube con el mismo código
 
@@ -156,7 +156,7 @@ sequenceDiagram
     participant W as tizapp-web
     participant Q as Cola
     participant A as tizapp-agentes
-    participant C as API de Claude
+    participant C as API de OpenAI
     participant D as Base y S3
 
     P->>T: Audio, texto o foto
@@ -219,7 +219,7 @@ sequenceDiagram
     participant J as Juego web
     participant W as tizapp-web
     participant A as tizapp-agentes
-    participant C as API de Claude
+    participant C as API de OpenAI
     participant T as Telegram
 
     N->>J: Abren el enlace o el QR
@@ -305,20 +305,19 @@ Reglas del flujo:
 
 ### 5.3 Notas para quien programe los agentes
 
-Los agentes usan el SDK oficial de Anthropic para Python. Cuatro cosas que evitan errores con los modelos actuales:
+Los agentes usan el SDK oficial de OpenAI para Python (`server/tizapp/agents/modelo.py` es la única puerta al modelo). Tres cosas que evitan errores:
 
-- **Salida estructurada con `client.messages.parse(...)`** y un modelo de pydantic en `output_format`. La respuesta llega validada en `response.parsed_output`. Los tipos están en `server/tizapp/agents/esquemas.py`, con todos los campos obligatorios y sin límites numéricos; los límites del contrato los aplica el Constructor en código.
-- **No se puede forzar una herramienta** (`tool_choice` de tipo `any` o `tool` devuelve 400 en Claude Opus 5.5). Para obtener JSON se usa la salida estructurada; para el Probador, `tool_choice` automático y la instrucción en el mensaje.
-- **No se envía `temperature`, `top_p` ni `top_k`**, ni se rellena el turno del asistente. La profundidad se gradúa con `output_config={"effort": ...}`; el razonamiento es adaptativo y no se configura.
-- **Antes de leer el contenido, revisar `stop_reason`.** Si es `refusal` o `max_tokens`, el paso se trata como fallido y entra al reintento.
+- **Salida estructurada con `client.chat.completions.parse(...)`** y un modelo de pydantic en `response_format`. La respuesta llega validada en `message.parsed`. Los tipos están en `server/tizapp/agents/esquemas.py`, con todos los campos obligatorios (los opcionales son `null`) y sin límites numéricos, que es lo que exige el modo estricto; los límites del contrato los aplica el Constructor en código.
+- **La profundidad se gradúa con `reasoning_effort`** (`low`, `medium`, `high`); no se envía `temperature`.
+- **Antes de leer el contenido, revisar `refusal` y `finish_reason`.** Si hay rechazo o el motivo es `length`, el paso se trata como fallido y entra al reintento.
 
-La foto del libro se envía como bloque de imagen en base64 junto al texto; no hace falta otro servicio de lectura. El Probador usa el ciclo de herramientas del SDK (`client.beta.messages.tool_runner` con funciones decoradas con `@beta_tool`).
+La foto del libro se envía como `image_url` con la imagen en base64 junto al texto; no hace falta otro servicio de lectura. El Probador usa un ciclo de herramientas propio (`modelo.correr_agente`): llamadas a funciones con tope de pasos, que termina cuando el Probador informa.
 
 ### 5.4 Modelos y costo
 
-Propuesta: `claude-opus-5-5` en todos los agentes, con el identificador en la variable `TIZAPP_MODELO` para cambiarlo sin tocar código. Con precios de lista (4 dólares por millón de tokens de entrada y 20 por millón de salida), un juego completo debería costar menos de un dólar; es un estimado que se reemplaza por la medición real del primer día. El equipo fija el tope de gasto con ese dato.
+Decisión del equipo: OpenAI. Por defecto `gpt-5.5` en todos los agentes, con el identificador en la variable `TIZAPP_MODELO` para cambiarlo sin tocar código (la cuenta del equipo también ve `gpt-5.4-mini` y la familia `gpt-6.x`). En la primera corrida real un juego de 9 preguntas tardó unos 80 segundos entre Orquestador, Pedagogo, Validador y Constructor, con unos 4.600 tokens de salida solo en el Pedagogo. El costo por juego se mide con los tokens guardados y con eso el equipo fija el tope de gasto.
 
-Cada llamada guarda sus tokens (`response.usage`) en `ejecuciones_agentes`, así el costo por juego se consulta con una suma.
+Cada llamada guarda sus tokens (`usage.prompt_tokens` y `usage.completion_tokens`) en `ejecuciones_agentes`, así el costo por juego se consulta con una suma.
 
 ## 6. Contrato del juego
 
@@ -570,6 +569,6 @@ Los códigos de sesión y los tokens son aleatorios y no adivinables. El tablero
 | 11 | Ilustraciones descritas con datos y dibujadas en SVG, en lugar de un banco de imágenes por pregunta | Propuesta |
 | 12 | Modo salón, entrada por foto, hoja imprimible y tablero en vivo | Propuesta |
 | 13 | Voz con Amazon Transcribe; Whisper como alternativa detrás de la misma interfaz | Propuesta |
-| 14 | `claude-opus-5-5` configurable por variable; tope de gasto tras medir el primer día | Propuesta |
+| 14 | OpenAI, `gpt-5.5` configurable por variable; tope de gasto tras medir el primer día | Decidido el 11 de diciembre: el equipo usa OpenAI |
 | 15 | Panel de Deska "Tablero del profe" | Propuesta, ver [DESKA.md](DESKA.md) |
 | 16 | Reparto en dos frentes | Propuesta, ver [PLAN.md](PLAN.md) |

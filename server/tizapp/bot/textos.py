@@ -12,6 +12,7 @@ Yo escribo las preguntas, las reviso, pruebo el juego y te lo muestro. Tú decid
 Comandos:
 /cerrar: cierra el juego abierto y te envía el Excel con las notas
 /reporte: reenvía el último Excel
+/mis_juegos: tus juegos creados, para reutilizarlos con otro grupo
 /tablero: el código para ver el avance en vivo en Deska
 /borrar: borra los datos de los alumnos del último juego cerrado
 /ayuda: este mensaje"""
@@ -22,6 +23,9 @@ QUE_CAMBIO = "¿Qué quieres cambiar? Dímelo con tus palabras: «hazlo más fá
 DESCARTADO = "Descartado. Cuando quieras, pídeme otro."
 NO_ES_TUYO = "Ese juego no aparece entre los tuyos."
 YA_NO_SE_PUEDE = "Ese juego ya no está en revisión."
+SIN_JUEGOS = "Todavía no tienes juegos publicados. Cuéntame qué quieres evaluar y armo el primero."
+NUEVO = ("Cuéntame qué quieres evaluar: escríbelo, dicta un audio o manda la foto de la página del libro. "
+         "Por ejemplo: «Evaluación de fracciones para niños de 9 años».")
 SIN_SESION = "No tienes un juego abierto en este momento."
 SIN_REPORTE = "Todavía no hay un reporte: primero cierra un juego con /cerrar."
 CERRANDO = "Cerrando el juego. En un momento te llega el Excel con las notas y lo que encontré."

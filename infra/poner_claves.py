@@ -5,7 +5,7 @@ Las claves se escriben aquí, en tu terminal, y no se muestran ni quedan en el h
     python infra/poner_claves.py --perfil <tu-perfil-de-aws>
 
 Qué hace:
-  1. Te pide el token del bot (el que entrega BotFather) y la clave de la API de Claude.
+  1. Te pide el token del bot (el que entrega BotFather) y la clave de la API de OpenAI.
      Enter deja la que ya estaba.
   2. Las guarda en Secrets Manager, en el secreto tizapp/app.
   3. Reinicia las dos funciones para que lean el secreto nuevo.
@@ -57,7 +57,7 @@ def main() -> None:
 
     if not a.solo_webhook:
         print("Enter deja el valor que ya estaba. Lo que escribas no se ve en pantalla.")
-        for clave, nombre in (("TELEGRAM_BOT_TOKEN", "Token del bot de Telegram"), ("ANTHROPIC_API_KEY", "Clave de la API de Claude")):
+        for clave, nombre in (("TELEGRAM_BOT_TOKEN", "Token del bot de Telegram"), ("OPENAI_API_KEY", "Clave de la API de OpenAI")):
             estado = "ya hay una" if actual.get(clave) else "falta"
             valor = getpass.getpass(f"{nombre} ({estado}): ").strip()
             if valor:
@@ -65,7 +65,7 @@ def main() -> None:
     if a.profesores is not None:
         actual["TIZAPP_PROFESORES_PERMITIDOS"] = a.profesores.replace(" ", "")
     actual.setdefault("TELEGRAM_WEBHOOK_SECRET", secrets.token_urlsafe(32))
-    faltan = [c for c in ("TELEGRAM_BOT_TOKEN", "ANTHROPIC_API_KEY") if not actual.get(c)]
+    faltan = [c for c in ("TELEGRAM_BOT_TOKEN", "OPENAI_API_KEY") if not actual.get(c)]
 
     sm.put_secret_value(SecretId=SECRETO, SecretString=json.dumps(actual))
     print("Secreto guardado.")
@@ -85,6 +85,7 @@ def main() -> None:
                  allowed_updates=json.dumps(["message", "callback_query"]), drop_pending_updates="true")
         telegram(token, "setMyCommands", commands=json.dumps([
             {"command": "ayuda", "description": "Cómo pedir un juego"},
+            {"command": "mis_juegos", "description": "Ver mis juegos y reutilizarlos"},
             {"command": "cerrar", "description": "Cerrar el juego y recibir las notas"},
             {"command": "reporte", "description": "Reenviar el último Excel"},
             {"command": "tablero", "description": "Código para el panel de Deska"},

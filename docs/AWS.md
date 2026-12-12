@@ -53,7 +53,7 @@ python infra/poner_claves.py --perfil <tu-perfil>   # claves del bot y del model
 
 `desplegar.sh` se puede repetir las veces que haga falta: cada corrida construye la imagen, la sube y actualiza las dos funciones. La primera vez crea además el repositorio de ECR y el secreto `tizapp/app` (con el secreto del webhook ya generado y las dos claves vacías), y despliega dos veces para que el servicio conozca su propia dirección. Tarda unos quince minutos la primera vez (casi todo es la base) y cuatro o cinco las siguientes.
 
-`poner_claves.py` pide el token del bot y la clave de la API de Claude en la terminal, sin mostrarlas, las guarda en Secrets Manager, reinicia las funciones y le dice a Telegram a dónde enviar los mensajes. Con `--profesores 111,222` el bot solo atiende a esos usuarios de Telegram; con `--solo-webhook` vuelve a conectar el bot sin pedir claves.
+`poner_claves.py` pide el token del bot y la clave de la API de OpenAI en la terminal, sin mostrarlas, las guarda en Secrets Manager, reinicia las funciones y le dice a Telegram a dónde enviar los mensajes. Con `--profesores 111,222` el bot solo atiende a esos usuarios de Telegram; con `--solo-webhook` vuelve a conectar el bot sin pedir claves.
 
 Al arrancar, el servicio crea las tablas que falten y agrega las columnas nuevas a las que ya existían; nunca borra ni cambia datos. No hay un paso de migración aparte.
 
@@ -63,7 +63,7 @@ Los pasos de abajo son lo mismo que hacen los guiones, uno por uno, para entende
 
 - AWS CLI v2 con un perfil que apunte a la cuenta del equipo. En los comandos se usa la variable `PERFIL`.
 - Docker.
-- El token del bot (lo entrega BotFather en Telegram) y una clave de la API de Claude.
+- El token del bot (lo entrega BotFather en Telegram) y una clave de la API de OpenAI.
 
 ```bash
 export PERFIL=<tu-perfil>
@@ -78,7 +78,7 @@ Las claves se escriben en la terminal de quien despliega y van directo a Secrets
 ```bash
 aws secretsmanager create-secret --profile $PERFIL --region $REGION \
   --name tizapp/app \
-  --secret-string '{"TELEGRAM_BOT_TOKEN":"...","TELEGRAM_WEBHOOK_SECRET":"...","ANTHROPIC_API_KEY":"..."}'
+  --secret-string '{"TELEGRAM_BOT_TOKEN":"...","TELEGRAM_WEBHOOK_SECRET":"...","OPENAI_API_KEY":"..."}'
 ```
 
 `TELEGRAM_WEBHOOK_SECRET` es una cadena aleatoria que uno inventa (letras, números, guion y guion bajo). Telegram la devuelve en cada llamada y el servidor rechaza lo que no la traiga.
@@ -155,7 +155,7 @@ Si algo cae en `tizapp-fallos`, el mensaje conserva el trabajo completo: se lee,
 Aprendido en un despliegue anterior del equipo en la misma cuenta:
 
 - **App Runner** no recibe cuentas nuevas desde el 30 de abril de 2026.
-- **CloudFront** y **Bedrock con modelos de Anthropic** no están habilitados en la cuenta. Por eso el juego lo sirve la función y los agentes llaman a la API de Claude directamente.
+- **CloudFront** y **Bedrock con modelos de Anthropic** no están habilitados en la cuenta. Por eso el juego lo sirve la función y los agentes llaman a la API de OpenAI directamente.
 - **Amazon Transcribe** sí responde con las credenciales de la cuenta.
 - Una **Function URL pública necesita dos permisos** (`InvokeFunctionUrl` e `InvokeFunction` limitado a la URL). Con uno solo responde 403. La plantilla trae los dos.
 - Las cuentas nuevas tienen **tope de 3008 MB** de memoria por función; es lo que pide `tizapp-agentes`.

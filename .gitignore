@@ -15,3 +15,8 @@ __pycache__/
 
 # Datos locales
 datos/
+
+# Entorno virtual
+venv/
+.env.respaldo
+*.egg-info/

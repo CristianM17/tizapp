@@ -111,8 +111,12 @@ class _Partida:
         return time.monotonic() - self.inicio > TOPE_SEGUNDOS
 
 
-def _herramientas(partida: _Partida):
-    from anthropic import beta_tool
+def _objeto(propiedades: dict, requeridas: list[str]) -> dict:
+    return {"type": "object", "properties": propiedades, "required": requeridas, "additionalProperties": False}
+
+
+def _herramientas(partida: _Partida) -> list[modelo.Herramienta]:
+    H = modelo.Herramienta
 
     def pantalla() -> str:
         estado = partida.leer()
@@ -122,33 +126,16 @@ def _herramientas(partida: _Partida):
             estado["aviso"] = "Se acabó el tiempo de la prueba: llama a informar ahora con lo que hayas visto."
         return json.dumps(estado, ensure_ascii=False)
 
-    @beta_tool
     def mirar() -> str:
-        """Devuelve lo que hay en pantalla: qué pantalla es, el texto, el dibujo descrito y los botones."""
         return pantalla()
 
-    @beta_tool
     def tocar(texto: str) -> str:
-        """Toca un botón y devuelve la pantalla que queda.
-
-        Args:
-            texto: El texto del botón, tal como aparece en la lista de botones (por ejemplo "Siguiente" o "1/4").
-        """
         if not partida.pagina.evaluate(_TOCAR, texto):
             return json.dumps({"error": f"No hay un botón activo con el texto «{texto}».", **partida.leer()}, ensure_ascii=False)
         partida.pagina.wait_for_timeout(450)
         return pantalla()
 
-    @beta_tool
     def responder(opcion: str) -> str:
-        """Responde la pregunta que está en pantalla y avanza a la siguiente pantalla.
-
-        Devuelve lo que mostró el juego al responder (qué opción marca como correcta y su mensaje)
-        y la pantalla que quedó después de avanzar.
-
-        Args:
-            opcion: El texto de la opción elegida, tal como aparece en la lista de botones (por ejemplo "1/4").
-        """
         if "pregunta" not in partida.leer()["pantalla"] or not partida.pagina.evaluate(_TOCAR, opcion):
             return json.dumps({"error": f"No hay una opción activa con el texto «{opcion}».", **partida.leer()}, ensure_ascii=False)
         try:
@@ -162,51 +149,43 @@ def _herramientas(partida: _Partida):
             partida.pagina.wait_for_timeout(350)
         return json.dumps({"al_responder": al_responder, "ahora": json.loads(pantalla())}, ensure_ascii=False)
 
-    @beta_tool
     def escribir(texto: str) -> str:
-        """Escribe en el campo de texto de la pantalla (por ejemplo, el nombre) y devuelve la pantalla.
-
-        Args:
-            texto: Lo que se escribe.
-        """
         campo = partida.pagina.query_selector(".app input")
         if campo is None:
             return json.dumps({"error": "No hay un campo de texto en esta pantalla.", **partida.leer()}, ensure_ascii=False)
         campo.fill(texto)
         return pantalla()
 
-    @beta_tool
     def informar(se_puede_jugar: bool, observaciones: list[str]) -> str:
-        """Entrega el resultado de la prueba. Se llama una sola vez, al terminar.
-
-        Args:
-            se_puede_jugar: true si llegaste a la pantalla final y un niño podría jugarlo completo.
-            observaciones: una frase por problema encontrado; vacía si no hubo ninguno.
-        """
         partida.informe = {"se_puede_jugar": se_puede_jugar, "observaciones": [o.strip()[:300] for o in observaciones if o.strip()][:10]}
         return "Recibido. La prueba terminó: no hace falta nada más."
 
-    return [mirar, tocar, responder, escribir, informar]
+    return [
+        H("mirar", "Devuelve lo que hay en pantalla: qué pantalla es, el texto, el dibujo descrito y los botones.",
+          _objeto({}, []), mirar),
+        H("tocar", "Toca un botón y devuelve la pantalla que queda.",
+          _objeto({"texto": {"type": "string", "description": "El texto del botón, tal como aparece en la lista de botones (por ejemplo \"Siguiente\" o \"1/4\")."}}, ["texto"]), tocar),
+        H("responder", "Responde la pregunta que está en pantalla y avanza a la siguiente pantalla. Devuelve lo que mostró el juego al responder "
+                       "(qué opción marca como correcta y su mensaje) y la pantalla que quedó después de avanzar.",
+          _objeto({"opcion": {"type": "string", "description": "El texto de la opción elegida, tal como aparece en la lista de botones (por ejemplo \"1/4\")."}}, ["opcion"]), responder),
+        H("escribir", "Escribe en el campo de texto de la pantalla (por ejemplo, el nombre) y devuelve la pantalla.",
+          _objeto({"texto": {"type": "string", "description": "Lo que se escribe."}}, ["texto"]), escribir),
+        H("informar", "Entrega el resultado de la prueba. Se llama una sola vez, al terminar.",
+          _objeto({"se_puede_jugar": {"type": "boolean", "description": "true si llegaste a la pantalla final y un niño podría jugarlo completo."},
+                   "observaciones": {"type": "array", "items": {"type": "string"},
+                                     "description": "Una frase por problema encontrado; vacía si no hubo ninguno."}},
+                  ["se_puede_jugar", "observaciones"]), informar),
+    ]
 
 
 def _como_agente(partida: _Partida, edad: int) -> modelo.Uso:
-    uso = modelo.Uso()
-    corredor = modelo.cliente().beta.messages.tool_runner(
-        model=config().modelo,
-        max_tokens=4000,
-        system=SISTEMA,
-        tools=_herramientas(partida),
-        max_iterations=TOPE_PASOS,
-        output_config={"effort": "low"},
-        cache_control={"type": "ephemeral"},      # cada paso reenvía la partida; lo ya visto se cobra como lectura de caché
-        messages=[{"role": "user", "content": f"El juego ya está abierto. Es para niños de {edad} años. "
-                                              "Empieza por mirar la pantalla y juégalo hasta el final."}],
+    return modelo.correr_agente(
+        SISTEMA,
+        f"El juego ya está abierto. Es para niños de {edad} años. Empieza por mirar la pantalla y juégalo hasta el final.",
+        _herramientas(partida),
+        max_pasos=TOPE_PASOS,
+        terminado=lambda: partida.informe is not None,
     )
-    for mensaje in corredor:
-        uso.sumar(modelo._uso(mensaje))
-        if getattr(mensaje, "stop_reason", None) == "refusal" or partida.informe is not None:
-            break
-    return uso
 
 
 def recorrido_fijo(partida: _Partida) -> list[str]:

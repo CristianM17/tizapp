@@ -13,7 +13,7 @@ Parameters:
     Type: String
     Default: tizapp/app
     Description: >-
-      Nombre del secreto con TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET y ANTHROPIC_API_KEY.
+      Nombre del secreto con TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET y OPENAI_API_KEY.
       Se crea a mano antes del primer despliegue; la plantilla solo lo lee.
   UrlPublica:
     Type: String
@@ -21,8 +21,8 @@ Parameters:
     Description: Function URL del servicio web. Vacía en el primer despliegue; se completa en el segundo.
   Modelo:
     Type: String
-    Default: claude-opus-5-5
-    Description: Modelo de Claude que usan los agentes.
+    Default: gpt-5.5
+    Description: Modelo de OpenAI que usan los agentes.
 
 Resources:
 

@@ -67,5 +67,5 @@ def config() -> Config:
         cola_url=env("COLA_URL", ""),
         telegram_token=env("TELEGRAM_BOT_TOKEN", ""),
         webhook_secret=env("TELEGRAM_WEBHOOK_SECRET", ""),
-        modelo=env("TIZAPP_MODELO", "claude-opus-5-5"),
+        modelo=env("TIZAPP_MODELO", "gpt-5.5"),
     )

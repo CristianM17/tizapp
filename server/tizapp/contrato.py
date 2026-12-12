@@ -55,7 +55,8 @@ def reglas_cruzadas(juego: dict) -> list[str]:
         errores.append("meta.escala: se espera min < aprueba <= max")
     if meta["categoria"] == "evaluacion" and not meta["pide_nombre"]:
         errores.append("meta: una evaluación debe pedir el nombre")
-    if (meta["categoria"] == "refuerzo") != (meta["origen"]["refuerzo_de"] is not None):
+    # Un refuerzo que el profesor pide directo ("un repaso de la tabla del 7") no nace de otra sesión
+    if meta["origen"]["refuerzo_de"] is not None and meta["categoria"] != "refuerzo":
         errores.append("meta.origen.refuerzo_de: solo los juegos de refuerzo lo llevan")
     dudosas = set(juego["validacion"]["validador"]["dudosas"])
     if not dudosas <= vistos:

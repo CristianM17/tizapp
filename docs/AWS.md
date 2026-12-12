@@ -2,7 +2,7 @@
 
 Cómo llevar Tizapp a la cuenta de AWS del equipo, cómo comprobar que quedó bien y cómo apagarlo. La arquitectura y sus razones están en [ARQUITECTURA.md](ARQUITECTURA.md#3-arquitectura-en-aws).
 
-> **Estado al 11 de diciembre de 2026:** desplegado con `infra/desplegar.sh`. La tabla dice qué se comprobó contra el servicio en la nube y qué falta.
+> **Estado al 12 de diciembre de 2026:** desplegado con `infra/desplegar.sh`. La tabla dice qué se comprobó contra el servicio en la nube y qué falta.
 
 | Qué | Cómo se comprobó | Resultado |
 |---|---|---|
@@ -17,8 +17,8 @@ Cómo llevar Tizapp a la cuenta de AWS del equipo, cómo comprobar que quedó bi
 | Columnas nuevas sobre una base ya creada | Segundo despliegue | Cuatro columnas agregadas al arrancar, sin tocar datos |
 | Webhook de Telegram | `POST /telegram/webhook` sin el secreto | 403 |
 | Reloj | Registros de `tizapp-agentes` | Un trabajo `reloj` por minuto, de unos 10 ms |
-| Bot y agentes con el modelo real | — | **Falta.** Depende de poner el token del bot y la clave de la API con `infra/poner_claves.py` |
-| Voz con Amazon Transcribe | — | **Falta.** Se prueba con el primer audio real |
+| Bot y agentes con el modelo real | Conversación completa con el bot en Telegram | Pedido por texto, juego de 9 preguntas listo en menos de un minuto, aprobar, tres alumnos por la dirección pública, una hoja leída desde una foto, cierre con Excel de cinco hojas y refuerzo de 4 preguntas publicado y jugado |
+| Voz con Amazon Transcribe | Nota de voz de 8 segundos enviada al bot | La bitácora mostró la transcripción exacta y el pedido siguió hasta el Validador. Ese juego no se armó por una regla del contrato sobre los refuerzos pedidos directamente, ya corregida; falta repetirlo después de desplegar la corrección |
 
 ## Qué se crea
 

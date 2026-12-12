@@ -569,7 +569,7 @@ Los códigos de sesión y los tokens son aleatorios y no adivinables. El tablero
 | 7 | Cuenta personal de AWS, `us-east-1`, Lambda con Function URL, SQS, RDS y S3 | Resuelta el 11 de diciembre |
 | 8 | Recorte de alcance: opción múltiple y verdadero o falso, evaluación y refuerzo | Construido; después se sumaron los minijuegos de atrapar y de globos |
 | 9 | El refuerzo sube a imprescindible; versionado, vigencia y edición por comandos bajan a después del evento | Construido el refuerzo; lo demás está en [DESPUES_DEL_EVENTO.md](DESPUES_DEL_EVENTO.md) |
-| 10 | Siete agentes; notas y Excel como código | Construido |
+| 10 | Siete agentes; notas y Excel como código | Construido; después se sumó el Lector, el octavo |
 | 11 | Ilustraciones descritas con datos y dibujadas en SVG, en lugar de un banco de imágenes por pregunta | Construido |
 | 12 | Modo salón, entrada por foto, hoja imprimible y tablero en vivo | Construido |
 | 13 | Voz con Amazon Transcribe; Whisper como alternativa detrás de la misma interfaz | Construido con Amazon Transcribe |

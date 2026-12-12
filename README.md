@@ -6,7 +6,7 @@ Tizapp es un bot de Telegram para profesores y un juego web para sus alumnos. El
 
 Proyecto del equipo **JFB DEVS** para el [Deskathon 2026](https://deskathon.deska.dev/), temática "Agentes para todos".
 
-> **Estado al 11 de diciembre de 2026:** el juego, la API, el reporte, el bot de Telegram y los siete agentes están escritos y desplegados en AWS. La sección [Qué funciona hoy](#qué-funciona-hoy) dice exactamente qué se probó y cómo.
+> **Estado al 11 de diciembre de 2026:** el juego, la API, el reporte, el bot de Telegram y los ocho agentes están escritos y desplegados en AWS. La sección [Qué funciona hoy](#qué-funciona-hoy) dice exactamente qué se probó y cómo.
 
 ## Cómo se usa
 
@@ -23,7 +23,7 @@ flowchart LR
 1. **Pedir.** Un audio, un texto o la foto del libro, por Telegram. Sin formularios.
 2. **Ver trabajar.** El chat muestra qué hace cada agente: "Validador: la pregunta 7 tenía dos respuestas válidas; la reescribí".
 3. **Aprobar.** El profesor recibe la vista previa y decide. Nada se publica sin su visto bueno. Si algo no le gusta, lo dice con sus palabras: "hazla más fácil".
-4. **Jugar.** Enlace y QR para los celulares, **modo salón** para jugar por equipos en una sola pantalla, o la **hoja imprimible** donde no hay internet.
+4. **Jugar.** Enlace y QR para los celulares, **modo salón** para jugar por equipos en una sola pantalla, o la **hoja imprimible** donde no hay internet: el profesor manda la foto de cada hoja respondida y un agente la lee.
 5. **Entender.** Al cerrar llega un Excel con las notas listas para la planilla y una recomendación por alumno.
 6. **Reforzar.** Un agente agrupa a los niños por el error que cometieron y propone un juego distinto para cada grupo. El profesor lo aprueba con un toque.
 
@@ -70,6 +70,7 @@ Hay estrellas por cada acierto, racha, sonidos y confeti. Lo que no cambia es lo
 | **Probador** | Abre un navegador, juega el juego completo y reporta fallos con capturas |
 | **Analista** | Tras el cierre, detecta patrones de error, agrupa alumnos y redacta las recomendaciones |
 | **Refuerzo** | Convierte cada grupo de errores en un juego nuevo y lo manda a aprobación |
+| **Lector** | Lee la foto de una hoja impresa que un niño respondió a mano: el nombre y qué marcó en cada pregunta. No ve la clave, y lo que no distingue lo pregunta en vez de adivinarlo |
 
 Las notas y el Excel los calcula código determinista: un número que va a la planilla del profesor no depende de un modelo.
 
@@ -105,7 +106,7 @@ Cómo se coordinan, qué recibe y entrega cada uno y cómo se reintentan los fal
 
 - Pedido por foto del libro, la guía o el cuaderno.
 - Modo salón: una pantalla, equipos y turnos.
-- Hoja imprimible en PDF.
+- Hoja imprimible en PDF, y lectura de las hojas respondidas a partir de fotos (`/hojas`).
 - Tablero en vivo en el chat y como panel dentro de Deska.
 
 **Después del evento**
@@ -150,9 +151,10 @@ Todo el recorrido está escrito: del mensaje del profesor al juego revisado, de 
 | Notas, análisis por subtema, grupos de refuerzo y Excel de cinco hojas | Funciona |
 | Cierre por tiempo, por orden del profesor o cuando terminan todos | Funciona |
 | Código QR y hoja imprimible en PDF | Funciona |
+| Hojas respondidas a mano: `/hojas`, foto de cada hoja, lectura del agente Lector, confirmación del profesor y guardado como un intento más | Probado de punta a punta con un modelo simulado (`server/tests/test_hojas.py`); falta la primera foto real de una hoja |
 | Tablero en vivo y paneles de Deska (`deska/tablero-del-profe`, `deska/plan-de-clases`) | El tablero funciona en el chat. Los dos paneles se cargaron y funcionaron dentro de Deska, y un agente de Deska agregó clases y leyó el plan con las acciones del panel |
 | Bot de Telegram (`server/tizapp/bot`): pedido por texto, voz o foto, botones, bitácora, tablero en el chat, cierre y comandos | Probado de punta a punta con un modelo simulado; falta la primera conversación real |
-| Los siete agentes (`server/tizapp/agents`): Orquestador, Pedagogo, Validador, Constructor, Probador, Analista y Refuerzo | El camino entre ellos está probado con un modelo simulado y las llamadas se comprobaron contra el SDK real con la red simulada. El Probador juega en un navegador de verdad. Falta la primera corrida con el modelo real |
+| Los ocho agentes (`server/tizapp/agents`): Orquestador, Pedagogo, Validador, Constructor, Probador, Analista, Refuerzo y Lector | El camino entre ellos está probado con un modelo simulado y las llamadas se comprobaron contra el SDK real con la red simulada. El Probador juega en un navegador de verdad. Falta la primera corrida con el modelo real |
 | Despliegue en AWS (`infra/`) | Desplegado; ver [docs/AWS.md](docs/AWS.md) para lo que se comprobó allí |
 
 Qué significa "modelo simulado": las pruebas reemplazan al modelo por un guion que responde con el tipo pedido. Así se comprueba quién llama a quién, qué pasa cuando el Validador no está de acuerdo, qué ve el profesor y qué datos no salen nunca hacia el modelo. Que las preguntas que escribe el modelo real sean buenas se ve jugando, no en una prueba.
@@ -212,7 +214,7 @@ tizapp/
     diagramas/       los diagramas de la arquitectura como imágenes
   infra/             plantilla de CloudFormation, guion de despliegue y guion para poner las claves
   server/            API, juego servido, notas, Excel y tablero; pruebas en server/tests
-    tizapp/agents/   los siete agentes, sus tipos de salida y el flujo que los ordena
+    tizapp/agents/   los ocho agentes, sus tipos de salida y el flujo que los ordena
     tizapp/bot/      lo que el profesor escribe, toca y recibe en Telegram
   player/            juego del alumno, minijuegos y hoja imprimible, sin framework
   deska/             panel «Tablero del profe»

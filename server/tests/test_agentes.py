@@ -10,7 +10,7 @@ import json
 
 import pytest
 from openpyxl import load_workbook
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 import falso
 
@@ -266,6 +266,59 @@ def test_solo_el_dueno_toca_sus_juegos_y_la_lista_cerrada_se_respeta(bot, monkey
     monkeypatch.setenv("TIZAPP_PROFESORES_PERMITIDOS", "900")
     manejador.procesar({"update_id": next(_ids), "message": {"chat": {"id": 77, "type": "private"}, "from": {"id": 901}, "text": "hola"}})
     assert "demostración cerrada" in enviados[-1]["texto"] and enviados[-1]["chat"] == 77
+
+
+def test_mis_juegos_lista_reutiliza_y_cada_profesor_ve_solo_los_suyos(bot):
+    decir, tocar, enviados = bot
+    from tizapp.bot import manejador, textos
+    from tizapp.db import sesion_db
+    from tizapp.db.modelos import Sesion
+
+    def como_otro(**mensaje):
+        """El profesor 901 escribe desde su propio chat (77)."""
+        quien = {"id": 901, "first_name": "Otro"}
+        if "data" in mensaje:
+            manejador.procesar({"update_id": next(_ids), "callback_query": {"id": "c9", "from": quien, **mensaje, "message": {"chat": {"id": 77}}}})
+        else:
+            manejador.procesar({"update_id": next(_ids), "message": {"chat": {"id": 77, "type": "private"}, "from": quien, **mensaje}})
+
+    decir("/mis_juegos")
+    assert enviados[-1]["texto"] == textos.SIN_JUEGOS
+
+    _usar()
+    decir("Evaluación de fracciones para niños de 9 años")
+    tocar(_boton(enviados, "ap:"))
+    primer_codigo = _boton(enviados, "ce:").split(":")[1]
+
+    decir("/mis_juegos")
+    lista = enviados[-1]
+    assert "1. «Fracciones en la granja» · evaluacion" in lista["texto"] and "abierto ahora (1)" in lista["texto"]
+    botones = [b for fila in lista["botones"] for b in fila]
+    assert [b[0] for b in botones] == ["Reutilizar 1", "Crear uno nuevo"] and botones[1][1] == "nu:"
+
+    # Reutilizar abre otra sesión: otro código y otro QR, con los resultados aparte
+    tocar(botones[0][1])
+    segundo_codigo = _boton(enviados, "ce:").split(":")[1]
+    assert segundo_codigo != primer_codigo
+    assert "Publicado: «Fracciones en la granja»" in [e for e in enviados if e["tipo"] == "foto"][-1]["texto"]
+    assert ENCOLADOS[-1] == {"tipo": "hacer_hoja", "codigo": segundo_codigo}
+    with sesion_db() as db:
+        assert {s.codigo for s in db.scalars(select(Sesion))} == {primer_codigo, segundo_codigo}
+    decir("/mis_juegos")
+    assert "abierto ahora (2)" in enviados[-1]["texto"]
+
+    # «Crear uno nuevo» explica cómo pedirlo
+    tocar("nu:")
+    assert enviados[-1]["texto"] == textos.NUEVO
+
+    # Otro profesor no ve los juegos del primero ni puede abrirlos
+    cantidad = len(enviados)
+    como_otro(text="/mis_juegos")
+    assert enviados[-1]["texto"] == textos.SIN_JUEGOS and enviados[-1]["chat"] == 77
+    como_otro(data=botones[0][1])
+    with sesion_db() as db:
+        assert db.scalar(select(func.count(Sesion.id))) == 2
+    assert not any(e["tipo"] == "foto" for e in enviados[cantidad:])
 
 
 def test_el_webhook_exige_el_secreto_y_atiende_cada_mensaje_una_vez(cliente, monkeypatch):

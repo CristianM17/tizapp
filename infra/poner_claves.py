@@ -85,6 +85,7 @@ def main() -> None:
                  allowed_updates=json.dumps(["message", "callback_query"]), drop_pending_updates="true")
         telegram(token, "setMyCommands", commands=json.dumps([
             {"command": "ayuda", "description": "Cómo pedir un juego"},
+            {"command": "mis_juegos", "description": "Ver mis juegos y reutilizarlos"},
             {"command": "cerrar", "description": "Cerrar el juego y recibir las notas"},
             {"command": "reporte", "description": "Reenviar el último Excel"},
             {"command": "tablero", "description": "Código para el panel de Deska"},

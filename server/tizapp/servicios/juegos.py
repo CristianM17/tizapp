@@ -88,7 +88,8 @@ def publicar(db: Session, juego: Juego, minutos: int | None = None, esperados: i
     minutos:   cuánto tiempo queda abierta la sesión; sin valor, hasta que el profesor la cierre
     esperados: cuántos alumnos se esperan; cuando terminan todos, la sesión se cierra sola
     """
-    if juego.estado not in ("en_revision", "publicado"):
+    # "cerrado": ya lo aprobó el profesor y una sesión terminó; se reutiliza abriendo otra sesión.
+    if juego.estado not in ("en_revision", "publicado", "cerrado"):
         raise ValueError(f"El juego está {juego.estado}; no se puede publicar")
     completo, _, _ = cargar(juego)
     if not completo["validacion"]["aprobado_por_profesor"]:

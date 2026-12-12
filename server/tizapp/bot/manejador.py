@@ -161,6 +161,9 @@ def _comando(comando: str, quien: dict, chat: int) -> None:
                 n.mensaje(chat, textos.SIN_REPORTE)
             else:
                 n.documento(chat, reporte.nombre_archivo, almacen().leer(reporte.ruta), f"Reporte de «{cerradas[0].juego.titulo}»")
+        elif comando == "/mis_juegos":
+            texto, botones = _lista_de_juegos(db, profesor)
+            n.mensaje(chat, texto, botones or None)
         elif comando == "/tablero":
             sesiones_ = _sesiones_del_profesor(db, profesor, "abierta") or _sesiones_del_profesor(db, profesor, "cerrada")
             if not sesiones_:
@@ -199,6 +202,11 @@ def _boton(c: dict) -> None:
             _poner_edad(c, chat, quien, int(solicitud_id), int(edad))
         elif accion in ("ap", "ca", "de"):
             _sobre_juego(c, chat, quien, accion, int(resto))
+        elif accion == "re":
+            _reutilizar(c, chat, quien, int(resto))
+        elif accion == "nu":
+            n.responder_boton(c["id"])
+            n.mensaje(chat, textos.NUEVO)
         elif accion == "ce":
             _cerrar(c, chat, quien, resto)
         elif accion == "bo":
@@ -255,12 +263,54 @@ def _sobre_juego(c: dict, chat: int, quien: dict, accion: str, juego_id: int) ->
         if refuerzo is not None:
             refuerzo.estado = "publicado"
         n.responder_boton(c["id"], "Publicado")
-        texto = textos.publicado(juego.titulo, enlace_juego(sesion.codigo), sesion.codigo,
-                                 f"{config().url_publica}/hoja/{sesion.codigo}", pedido.get("minutos"), juego.modo == "salon")
-        n.foto(chat, qr_png(sesion.codigo), texto)
-        sesion.mensaje_tablero_id = n.mensaje(chat, _texto_tablero(sesion), [[("Cerrar y ver las notas", f"ce:{sesion.codigo}")]])
-        codigo = sesion.codigo
+        codigo = _entregar(n, chat, juego, sesion, pedido.get("minutos"))
     cola.encolar({"tipo": "hacer_hoja", "codigo": codigo})
+
+
+def _entregar(n, chat: int, juego: Juego, sesion: Sesion, minutos: int | None) -> str:
+    """Le muestra al profesor el enlace, el QR y el tablero de una sesión recién abierta."""
+    texto = textos.publicado(juego.titulo, enlace_juego(sesion.codigo), sesion.codigo,
+                             f"{config().url_publica}/hoja/{sesion.codigo}", minutos, juego.modo == "salon")
+    n.foto(chat, qr_png(sesion.codigo), texto)
+    sesion.mensaje_tablero_id = n.mensaje(chat, _texto_tablero(sesion), [[("Cerrar y ver las notas", f"ce:{sesion.codigo}")]])
+    return sesion.codigo
+
+
+def _reutilizar(c: dict, chat: int, quien: dict, juego_id: int) -> None:
+    """Abre una sesión nueva de un juego que el profesor ya aprobó: otro código, otro QR y resultados aparte."""
+    n = notificador()
+    with sesion_db() as db:
+        profesor = _profesor(db, quien, chat)
+        juego = db.get(Juego, juego_id)
+        if juego is None or juego.profesor_id != profesor.id:
+            n.responder_boton(c["id"], textos.NO_ES_TUYO)
+            return
+        if juego.estado not in ("publicado", "cerrado"):
+            n.responder_boton(c["id"], textos.YA_NO_SE_PUEDE)
+            return
+        sesion = juegos.publicar(db, juego)                  # sin hora límite: queda abierta hasta que la cierres
+        n.responder_boton(c["id"], "Abierto de nuevo")
+        codigo = _entregar(n, chat, juego, sesion, None)
+    cola.encolar({"tipo": "hacer_hoja", "codigo": codigo})
+
+
+def _lista_de_juegos(db, profesor: Profesor) -> tuple[str, list]:
+    """El texto y los botones de /mis_juegos: los 8 juegos más recientes que el profesor aprobó."""
+    filas = list(db.scalars(select(Juego).where(Juego.profesor_id == profesor.id, Juego.estado.in_(("publicado", "cerrado")))
+                            .order_by(Juego.id.desc()).limit(8)))
+    if not filas:
+        return textos.SIN_JUEGOS, []
+    lineas, botones = ["Tus juegos, del más reciente al más antiguo:", ""], []
+    for i, juego in enumerate(filas, 1):
+        abiertas = sum(1 for s in juego.sesiones if s.estado == "abierta")
+        veces = len(juego.sesiones)
+        estado = f"abierto ahora ({abiertas})" if abiertas else f"jugado {veces} {'vez' if veces == 1 else 'veces'}"
+        lineas.append(f"{i}. «{juego.titulo}» · {juego.categoria} · {juego.creado_en:%d/%m} · {estado}")
+        botones.append([(f"Reutilizar {i}", f"re:{juego.id}")])
+    lineas += ["", "Con «Reutilizar» abro el mismo juego otra vez, con un código y un QR nuevos, para otro grupo. "
+                   "Los resultados de cada grupo quedan separados. O pídeme uno nuevo cuando quieras."]
+    botones.append([("Crear uno nuevo", "nu:")])
+    return "\n".join(lineas), botones
 
 
 def _texto_tablero(sesion: Sesion) -> str:

@@ -71,7 +71,7 @@
           "properties": {
             "tipo": { "description": "Cómo pidió el profesor el juego.", "enum": ["voz", "texto", "foto"] },
             "refuerzo_de": {
-              "description": "Código de la sesión cuyos errores originaron este juego; null si no es un refuerzo.",
+              "description": "Código de la sesión cuyos errores originaron este juego; null si no es un refuerzo o si el profesor lo pidió directamente.",
               "type": ["string", "null"]
             },
             "grupo": {

@@ -189,7 +189,7 @@ Pruebas:
 
 ```bash
 cd server
-python -m pytest                       # 52 pruebas; 10 abren un navegador de verdad
+python -m pytest                       # 60 pruebas; 10 abren un navegador de verdad
 python ../contrato/verificar.py        # los juegos de ejemplo cumplen el contrato
 ```
 

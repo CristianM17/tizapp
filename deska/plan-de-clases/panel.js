@@ -25,6 +25,8 @@
   let aviso = null;        // { texto, mal }
   let ultimoTitulo = "";
   let cola = Promise.resolve();
+  let pintado = null;      // lo último que se pintó, para no repintar sin cambios
+  const CADA_MS = 2000;
 
   function el(etiqueta, clase, texto) {
     const nodo = document.createElement(etiqueta);
@@ -95,9 +97,20 @@
     });
   });
 
-  deska.on("agent.connected", ({ tasks }) => { agentes = tasks > 0; enFila(async () => pintar(await leer())); });
-  // Otra copia del panel (o la que Deska abre oculta para un agente) cambió la lista.
-  deska.on("storage", () => { enFila(async () => pintar(await leer())); });
+  deska.on("agent.connected", ({ tasks }) => { agentes = tasks > 0; refrescar(); });
+  // Cuando el panel no está a la vista, Deska atiende al agente con una copia oculta de la página.
+  // Esa copia escribe en el mismo almacenamiento, así que la copia visible vuelve a leerlo: cuando
+  // Deska avisa, cuando el panel vuelve a verse y cada dos segundos mientras esté a la vista.
+  deska.on("storage", refrescar);
+  deska.on("visibility", ({ visible }) => { if (visible) refrescar(); });
+  setInterval(() => { if (deska.visible !== false) refrescar(); }, CADA_MS);
+
+  function refrescar() {
+    enFila(async () => {
+      const clases = await leer();
+      if (JSON.stringify([clases, agentes, aviso]) !== pintado) pintar(clases);
+    });
+  }
 
   async function titulo(texto) {
     const corto = limpio(texto).slice(0, 60);
@@ -172,6 +185,7 @@
       enFila(async () => {
         const clases = await leer();
         if (clases.length >= TOPE) { aviso = { texto: "El plan está lleno. Quita las clases que ya pediste.", mal: true }; pintar(clases); return; }
+        tema.value = ""; edad.value = ""; dia.value = "";
         await guardar([...clases, clase]);
       });
     });
@@ -180,6 +194,10 @@
 
   function pintar(clases) {
     const pendientes = clases.filter((c) => !c.pedida).length;
+    // Lo que el profesor iba escribiendo en el formulario no se pierde al repintar.
+    const escrito = ["tema", "edad", "dia"].map((id) => { const n = document.getElementById(id); return n ? n.value : ""; });
+    const conFoco = document.activeElement && document.activeElement.id;
+    pintado = JSON.stringify([clases, agentes, aviso]);
     caja.replaceChildren();
     const cabeza = el("div", "cabeza");
     cabeza.append(el("h1", "", "Plan de clases"));
@@ -195,6 +213,8 @@
       caja.append(el("p", "aviso", "Aún no hay clases en el plan."));
     }
     caja.append(formulario());
+    ["tema", "edad", "dia"].forEach((id, i) => { document.getElementById(id).value = escrito[i]; });
+    if (conFoco && document.getElementById(conFoco)) document.getElementById(conFoco).focus();
     caja.append(el("p", "pie", clases.length ? `${pendientes} por pedir de ${clases.length}` : "Tizapp arma el juego; tú apruebas."));
     titulo(pendientes ? `Plan de clases · ${pendientes} por pedir` : "Plan de clases");
   }

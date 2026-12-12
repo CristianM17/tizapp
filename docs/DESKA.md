@@ -131,6 +131,7 @@ Detalles del código:
 - El panel registra `deska.on("agent.action", …)` antes de `deska.ready()` y responde con `deska.agent.respond(callId, resultado)` dentro de los 30 segundos que da Deska.
 - Las acciones leen y escriben `deska.storage`, no la pantalla: si el panel no está abierto, Deska arranca la página oculta para atender al agente y la lista es la misma.
 - Los cambios van en fila, para que varias llamadas seguidas no se pisen.
+- La copia visible vuelve a leer la lista cada dos segundos y cuando Deska avisa de un cambio. En la primera prueba en la aplicación, las clases que agregó el agente quedaron guardadas pero el panel abierto no las mostró hasta más tarde; con esto aparecen solas, sin borrar lo que el profesor esté escribiendo en el formulario.
 - Si el portapapeles falla, el pedido queda en un recuadro que se puede seleccionar y copiar a mano.
 
 ### Cómo se instala y se prueba

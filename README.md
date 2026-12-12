@@ -126,7 +126,7 @@ Una sola imagen de contenedor, desplegada como servicio web y como trabajador de
 |---|---|
 | Servidor | Python 3.12, FastAPI |
 | Bot del profesor | Telegram Bot API, llamada directamente con httpx (webhook en AWS, sondeo en local) |
-| Agentes | SDK de Anthropic para Python (Claude Opus 5.5), salida estructurada y uso de herramientas |
+| Agentes | SDK de OpenAI para Python (`gpt-5.5` por defecto), salida estructurada y llamadas a funciones |
 | Voz a texto | Amazon Transcribe |
 | Probador y PDF | Playwright para Python |
 | Juego del alumno | HTML, CSS y JavaScript sin framework; ilustraciones en SVG |
@@ -155,7 +155,7 @@ Todo el recorrido está escrito: del mensaje del profesor al juego revisado, de 
 | Los siete agentes (`server/tizapp/agents`): Orquestador, Pedagogo, Validador, Constructor, Probador, Analista y Refuerzo | El camino entre ellos está probado con un modelo simulado y las llamadas se comprobaron contra el SDK real con la red simulada. El Probador juega en un navegador de verdad. Falta la primera corrida con el modelo real |
 | Despliegue en AWS (`infra/`) | Desplegado; ver [docs/AWS.md](docs/AWS.md) para lo que se comprobó allí |
 
-Qué significa "modelo simulado": las pruebas reemplazan a Claude por un guion que responde con el tipo pedido. Así se comprueba quién llama a quién, qué pasa cuando el Validador no está de acuerdo, qué ve el profesor y qué datos no salen nunca hacia el modelo. Que las preguntas que escribe el modelo real sean buenas se ve jugando, no en una prueba.
+Qué significa "modelo simulado": las pruebas reemplazan al modelo por un guion que responde con el tipo pedido. Así se comprueba quién llama a quién, qué pasa cuando el Validador no está de acuerdo, qué ve el profesor y qué datos no salen nunca hacia el modelo. Que las preguntas que escribe el modelo real sean buenas se ve jugando, no en una prueba.
 
 Para ver la parte del juego sin bot ni claves, tres comandos después de instalar (abajo):
 
@@ -183,7 +183,7 @@ En otra terminal, `python -m tizapp.dev publicar contrato/ejemplos/fracciones-gr
 
 En local todo corre en un solo proceso: SQLite en vez de RDS, la carpeta `datos/` en vez de S3 y un hilo en vez de la cola. Así no pide ninguna clave. Para jugar desde un celular hace falta un túnel (`cloudflared` o `ngrok`) y poner esa dirección en `PUBLIC_BASE_URL`; el archivo `.env.example` lista las variables.
 
-Para usar el bot en local se copia `.env.example` a `.env` y se completan dos valores: `TELEGRAM_BOT_TOKEN` (lo entrega BotFather al crear un bot) y `ANTHROPIC_API_KEY`. Al arrancar, el servidor pregunta a Telegram por mensajes nuevos, sin webhook. Los audios necesitan Amazon Transcribe y solo funcionan en AWS; en local el bot pide el mismo pedido por escrito. El archivo `.env` no se sube al repositorio.
+Para usar el bot en local se copia `.env.example` a `.env` y se completan dos valores: `TELEGRAM_BOT_TOKEN` (lo entrega BotFather al crear un bot) y `OPENAI_API_KEY`. Al arrancar, el servidor pregunta a Telegram por mensajes nuevos, sin webhook. Los audios necesitan Amazon Transcribe y solo funcionan en AWS; en local el bot pide el mismo pedido por escrito. El archivo `.env` no se sube al repositorio.
 
 Pruebas:
 

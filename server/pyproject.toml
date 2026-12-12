@@ -16,8 +16,8 @@ dependencies = [
     "openpyxl>=3.1",
     "segno>=1.6",
     "httpx>=0.27",
-    # Los agentes. Versión fija: es la que se probó; la 1.x y la 2.x cambian la forma de varias llamadas.
-    "anthropic==0.122.0",
+    # Los agentes (OpenAI). Versión fija: es la que se probó.
+    "openai==3.67.0",
     "pydantic>=2.7",
 ]
 

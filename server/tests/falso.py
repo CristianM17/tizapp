@@ -51,29 +51,32 @@ class Modelo:
         self.terco = terco
         self.juega = juega                    # función(herramientas) para el Probador
         self.llamadas: list[tuple[str, dict]] = []
-        self.beta = SimpleNamespace(messages=self)
-        self.messages = self
+        self.chat = SimpleNamespace(completions=self)
 
     def de(self, tipo: str) -> list[dict]:
         return [kw for nombre, kw in self.llamadas if nombre == tipo]
 
     @staticmethod
     def _texto(kw) -> str:
-        contenido = kw["messages"][0]["content"]
+        contenido = kw["messages"][1]["content"]
         return contenido if isinstance(contenido, str) else " ".join(b.get("text", "") for b in contenido)
 
     def parse(self, **kw):
-        formato = kw["output_format"]
+        formato = kw["response_format"]
         self.llamadas.append((formato.__name__, kw))
         datos = getattr(self, f"_{formato.__name__.lower()}")(self._texto(kw))
-        return SimpleNamespace(stop_reason="end_turn", parsed_output=formato.model_validate(datos),
-                               usage=SimpleNamespace(input_tokens=100, output_tokens=40))
+        mensaje = SimpleNamespace(refusal=None, parsed=formato.model_validate(datos))
+        return SimpleNamespace(choices=[SimpleNamespace(finish_reason="stop", message=mensaje)],
+                               usage=SimpleNamespace(prompt_tokens=100, completion_tokens=40))
 
-    def tool_runner(self, **kw):
-        self.llamadas.append(("Probador", kw))
-        herramientas = {h.name: h for h in kw["tools"]}
+    def correr_agente(self, sistema, mensaje, herramientas, max_pasos, terminado):
+        """Gancho de modelo.correr_agente: en lugar de la API, `juega` usa las herramientas."""
+        from tizapp.agents.modelo import Uso
+
+        self.llamadas.append(("Probador", {"system": sistema, "mensaje": mensaje, "tools": list(herramientas.values()),
+                                           "max_iterations": max_pasos}))
         (self.juega or jugar_bien)(herramientas)
-        yield SimpleNamespace(stop_reason="end_turn", usage=SimpleNamespace(input_tokens=900, output_tokens=120))
+        return Uso(900, 120)
 
     # --- lo que responde cada agente ---
     def _pedido(self, texto):

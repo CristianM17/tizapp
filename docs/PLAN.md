@@ -82,5 +82,5 @@ Se sube en "Mi equipo" del sitio del Deskathon.
 | Una pregunta incorrecta en la demostración | Validador a ciegas, aprobación del profesor y un caso fijo ensayado |
 | El Probador no arranca en Lambda | Recorrido por la API en la nube; recorrido con navegador desde la máquina del equipo para el video |
 | El juego se ve mal en un celular barato | Probar en un teléfono real desde el viernes en la mañana, no al final |
-| Se cae Telegram, la API de Claude o AWS durante la grabación | Grabar en cuanto exista el Hito 2 y regrabar solo si mejora |
+| Se cae Telegram, la API de OpenAI o AWS durante la grabación | Grabar en cuanto exista el Hito 2 y regrabar solo si mejora |
 | Los dos editan el mismo archivo | Carpetas por frente y contrato congelado |

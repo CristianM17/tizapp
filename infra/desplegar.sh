@@ -24,7 +24,7 @@ if ! $AWS secretsmanager describe-secret --secret-id tizapp/app >/dev/null 2>&1;
   SECRETO=$(python -c "import secrets; print(secrets.token_urlsafe(32))")
   $AWS secretsmanager create-secret --name tizapp/app \
     --description "Tizapp: token del bot, secreto del webhook y clave del modelo." \
-    --secret-string "{\"TELEGRAM_BOT_TOKEN\":\"\",\"TELEGRAM_WEBHOOK_SECRET\":\"$SECRETO\",\"ANTHROPIC_API_KEY\":\"\"}" >/dev/null
+    --secret-string "{\"TELEGRAM_BOT_TOKEN\":\"\",\"TELEGRAM_WEBHOOK_SECRET\":\"$SECRETO\",\"OPENAI_API_KEY\":\"\"}" >/dev/null
   echo "   creado (claves del bot y del modelo vacías)"
 else
   echo "   ya existe"

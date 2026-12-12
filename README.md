@@ -204,7 +204,6 @@ tizapp/
   docs/
     ARQUITECTURA.md  componentes, flujos, agentes, datos y API
     AWS.md           recursos, despliegue, costo y apagado
-    DEMO.md          guion del video y textos de la entrega
     DESKA.md         paneles de Deska
     DESPUES_DEL_EVENTO.md   lo que sigue: versiones, vigencia y edición de juegos
     diagramas/       los diagramas de la arquitectura como imágenes
@@ -240,7 +239,7 @@ Para instalarlos: en Deska, **Marketplace**, **Yours**, **My panels**, **Create 
 | Los agentes hacen el trabajo | 25 | Ocho agentes con roles; uno resuelve a ciegas, otro juega en un navegador, otro agrupa errores y lanza nuevos juegos. Se ve en la bitácora |
 | Para el consumidor | 20 | Un profesor que solo manda un audio; niños sin cuenta; modo salón y hoja imprimible para escuelas sin celulares |
 | Originalidad | 15 | Circuito cerrado: crear, aplicar, entender a cada niño y reforzar |
-| Video y descripción | 10 | Una sola historia en dos minutos: [docs/DEMO.md](docs/DEMO.md) |
+| Video y descripción | 10 | Una sola historia en menos de dos minutos, grabada sobre el producto desplegado |
 | Extra: integrado a Deska | +10 | Panel "Tablero del profe" (la clase en vivo) y panel "Plan de clases", con acciones que usan los agentes de Deska |
 
 ## Privacidad y uso responsable

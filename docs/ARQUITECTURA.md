@@ -554,7 +554,7 @@ Los códigos de sesión y los tokens son aleatorios y no adivinables. El tablero
 | Agentes | La salida cumple el contrato y las preguntas son correctas | Cinco pedidos fijos de temas y edades distintos, con revisión humana |
 | Hojas | De la foto a la respuesta guardada, con dudas, correcciones y descartes | `server/tests/test_hojas.py`, con un modelo simulado |
 | Juego | Corre en un celular de gama baja | Teléfono real y red limitada |
-| Extremo a extremo | Del audio al Excel y al refuerzo | El guion de [DEMO.md](DEMO.md) completo, dos veces seguidas, antes de grabar |
+| Extremo a extremo | Del audio al Excel y al refuerzo | El recorrido completo, del pedido al refuerzo, dos veces seguidas contra el producto desplegado |
 
 ## 14. Decisiones
 

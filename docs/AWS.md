@@ -18,7 +18,7 @@ Cómo llevar Tizapp a la cuenta de AWS del equipo, cómo comprobar que quedó bi
 | Webhook de Telegram | `POST /telegram/webhook` sin el secreto | 403 |
 | Reloj | Registros de `tizapp-agentes` | Un trabajo `reloj` por minuto, de unos 10 ms |
 | Bot y agentes con el modelo real | Conversación completa con el bot en Telegram | Pedido por texto, juego de 9 preguntas listo en menos de un minuto, aprobar, tres alumnos por la dirección pública, una hoja leída desde una foto, cierre con Excel de cinco hojas y refuerzo de 4 preguntas publicado y jugado |
-| Voz con Amazon Transcribe | Nota de voz de 8 segundos enviada al bot | La bitácora mostró la transcripción exacta y el pedido siguió hasta el Validador. Ese juego no se armó por una regla del contrato sobre los refuerzos pedidos directamente, ya corregida; falta repetirlo después de desplegar la corrección |
+| Voz con Amazon Transcribe | Nota de voz de 8 segundos enviada al bot | La bitácora mostró la transcripción exacta. La primera vez el juego no se armó por una regla del contrato sobre los refuerzos pedidos directamente; con la corrección desplegada se repitió el mismo audio y el juego se armó, pasó el Validador y el Probador lo recorrió |
 
 ## Qué se crea
 

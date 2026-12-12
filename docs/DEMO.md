@@ -52,7 +52,7 @@ El profesor manda a Telegram un audio, un texto o la foto del libro. Ve en el ch
 <!-- /texto -->
 
 <!-- texto:agentes max=400 -->
-Siete agentes con rol propio. El Pedagogo escribe; el Validador resuelve a ciegas y devuelve lo ambiguo; el Constructor arma el juego; el Probador lo juega en un navegador y reporta fallos. Tras el cierre, el Analista agrupa a los niños por tipo de error y el de Refuerzo lanza un juego nuevo por grupo. El profesor solo aprueba.
+Ocho agentes con rol propio. El Pedagogo escribe; el Validador resuelve a ciegas y devuelve lo ambiguo; el Constructor arma el juego; el Probador lo juega en un navegador y reporta fallos. El Lector califica las hojas impresas desde una foto. Tras el cierre, el Analista agrupa a los niños por tipo de error y el de Refuerzo lanza un juego nuevo por grupo. El profesor solo aprueba.
 <!-- /texto -->
 
 <!-- texto:distinto max=400 -->

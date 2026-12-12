@@ -2,7 +2,7 @@
 
 El Deskathon da hasta 10 puntos extra por integrarse a Deska: **7** si el proyecto funciona como panel de la comunidad y **3** si otros agentes de Deska pueden usar sus acciones. Este documento define qué se construye para cada uno y qué límites del entorno de paneles hay que respetar.
 
-Fuentes: [tutorial del primer panel](https://deska.dev/docs/tutorial-first-panel), [paneles con acciones para agentes](https://deska.dev/docs/panel-mcp) y los [ejemplos oficiales](https://github.com/0xPasho/deska-panels-examples). Lo que sigue se leyó de esa documentación el 11 de diciembre de 2026, junto con las referencias del [SDK](https://deska.dev/docs/panel-sdk) y del [manifiesto](https://deska.dev/docs/panel-manifest). Hay dos paneles escritos: `deska/tablero-del-profe` (los 7 puntos) y `deska/plan-de-clases` (los 3 puntos). El Tablero del profe ya se cargó y funcionó dentro de la aplicación de Deska; el Plan de clases se probó en un simulador local del entorno de paneles. Qué se comprobó y qué falta está en [Qué se probó](#qué-se-probó).
+Fuentes: [tutorial del primer panel](https://deska.dev/docs/tutorial-first-panel), [paneles con acciones para agentes](https://deska.dev/docs/panel-mcp) y los [ejemplos oficiales](https://github.com/0xPasho/deska-panels-examples). Lo que sigue se leyó de esa documentación el 11 de diciembre de 2026, junto con las referencias del [SDK](https://deska.dev/docs/panel-sdk) y del [manifiesto](https://deska.dev/docs/panel-manifest). Hay dos paneles escritos: `deska/tablero-del-profe` (los 7 puntos) y `deska/plan-de-clases` (los 3 puntos). Los dos se cargaron y funcionaron dentro de la aplicación de Deska, y un agente de Deska usó las acciones del Plan de clases. Qué se comprobó y qué falta está en [Qué se probó](#qué-se-probó).
 
 ## Qué es un panel
 
@@ -137,7 +137,7 @@ Detalles del código:
 
 1. En Deska, **Build a panel**, **Load a folder** y elegir `deska/plan-de-clases`.
 2. Bajo la carpeta cargada aparece **Try an action**: elegir `agregar_clase`, llenar tema y edad, y **Run**. La clase aparece en el panel. `ver_plan` muestra la respuesta tal como la vería el agente.
-3. Desde una tarea, pedirle al agente: «Agrega al plan de clases de Tizapp una evaluación de fracciones para niños de 9 años, el lunes».
+3. Abrir una tarea nueva de Deska (después de cargar el panel) y pedirle al agente: «Agrega al plan de clases de Tizapp una evaluación de fracciones para niños de 9 años, el lunes, y léeme el plan». Con la carpeta cargada, el agente llega al panel con `panels_connected` y `panel_action`.
 
 El interruptor que permite a los agentes usar el panel está en **Settings**, **Agents**, **Panel MCPs**. El panel muestra «Agentes: sí» o «Agentes: no» según ese interruptor.
 
@@ -152,9 +152,14 @@ No se usó la herramienta de vista previa del repositorio de ejemplos; se escrib
 
 El manifiesto del Tablero del profe se revisó además contra las reglas del validador publicado en los ejemplos oficiales (campos, largo de textos, forma del nombre del servidor, tipos de archivo).
 
-**En la aplicación de Deska (Windows, 11 de diciembre de 2026):** el Tablero del profe se cargó con Load a folder, pasó la validación y mostró en el lienzo una sesión real del servidor desplegado: título de la sesión, quién terminó y los temas con más errores.
+**En la aplicación de Deska (Windows, 11 de diciembre de 2026):**
 
-**Falta:** cargar el Plan de clases en la aplicación y ver las acciones funcionar con un agente real. El simulador no es Deska: si Deska rechaza algo que aquí pasó, Deska tiene la razón.
+- El Tablero del profe se cargó con Load a folder, pasó la validación y mostró en el lienzo una sesión real del servidor desplegado: título de la sesión, quién terminó y los temas con más errores.
+- El Plan de clases se cargó igual; Deska lo marcó como panel con MCP y el panel mostró «Agentes: sí». Una tarea de Deska, con un agente, agregó dos clases con `agregar_clase` y leyó el plan con `ver_plan`: las dos aparecieron en el panel con su pedido listo («Evaluación sobre fracciones equivalentes para niños de 9 años»).
+
+Una cosa que hay que saber al repetirlo: la tarea tiene que abrirse **después** de cargar el panel y de tener encendido Panel MCPs. Una sesión de agente que ya estaba abierta no recibe las herramientas `panels_connected` y `panel_action`, y responde que no ve el panel.
+
+**Falta:** `marcar_pedida` desde un agente (en el simulador sí se probó) y publicar los paneles en el Marketplace, que depende de la revisión de Deska.
 
 ## Deska durante la construcción
 

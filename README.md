@@ -150,7 +150,7 @@ Todo el recorrido está escrito: del mensaje del profesor al juego revisado, de 
 | Notas, análisis por subtema, grupos de refuerzo y Excel de cinco hojas | Funciona |
 | Cierre por tiempo, por orden del profesor o cuando terminan todos | Funciona |
 | Código QR y hoja imprimible en PDF | Funciona |
-| Tablero en vivo y paneles de Deska (`deska/tablero-del-profe`, `deska/plan-de-clases`) | El tablero funciona en el chat. El panel Tablero del profe se cargó y funcionó dentro de Deska; el Plan de clases pasa en un simulador del entorno de Deska y falta cargarlo en la aplicación |
+| Tablero en vivo y paneles de Deska (`deska/tablero-del-profe`, `deska/plan-de-clases`) | El tablero funciona en el chat. Los dos paneles se cargaron y funcionaron dentro de Deska, y un agente de Deska agregó clases y leyó el plan con las acciones del panel |
 | Bot de Telegram (`server/tizapp/bot`): pedido por texto, voz o foto, botones, bitácora, tablero en el chat, cierre y comandos | Probado de punta a punta con un modelo simulado; falta la primera conversación real |
 | Los siete agentes (`server/tizapp/agents`): Orquestador, Pedagogo, Validador, Constructor, Probador, Analista y Refuerzo | El camino entre ellos está probado con un modelo simulado y las llamadas se comprobaron contra el SDK real con la red simulada. El Probador juega en un navegador de verdad. Falta la primera corrida con el modelo real |
 | Despliegue en AWS (`infra/`) | Desplegado; ver [docs/AWS.md](docs/AWS.md) para lo que se comprobó allí |

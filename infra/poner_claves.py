@@ -87,6 +87,7 @@ def main() -> None:
             {"command": "ayuda", "description": "Cómo pedir un juego"},
             {"command": "mis_juegos", "description": "Ver mis juegos y reutilizarlos"},
             {"command": "cerrar", "description": "Cerrar el juego y recibir las notas"},
+            {"command": "hojas", "description": "Calificar hojas impresas con fotos"},
             {"command": "reporte", "description": "Reenviar el último Excel"},
             {"command": "tablero", "description": "Código para el panel de Deska"},
             {"command": "borrar", "description": "Borrar los datos de los alumnos"},

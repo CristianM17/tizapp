@@ -124,3 +124,18 @@ class PlanRefuerzo(BaseModel):
     objetivo: str
     enfoque: str                         # cómo abordar el error: con qué ejemplos, en qué orden
     cantidad_preguntas: int
+
+
+class MarcaHoja(BaseModel):
+    numero: int                          # el número impreso de la pregunta, desde 1
+    marcada: Literal["A", "B", "C", "D", "ninguna", "dudosa"]
+    nota: str                            # por qué es dudosa ("dos círculos rellenos", "tachón"); vacío si no hay duda
+
+
+class LecturaHoja(BaseModel):
+    """Lo que el Lector ve en la foto de una hoja respondida. No califica: solo lee."""
+    es_hoja: bool                        # False si la foto no es una hoja de Tizapp
+    codigo: str | None                   # el código impreso bajo el QR; null si no se lee
+    nombre: str | None                   # lo escrito en "Nombre:"; null si está vacío o no se lee
+    nombre_dudoso: bool                  # True si la letra deja dudas
+    marcas: list[MarcaHoja]              # una por pregunta impresa, en orden

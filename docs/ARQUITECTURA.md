@@ -263,6 +263,7 @@ El juego de refuerzo pasa por el mismo camino que cualquier juego: Pedagogo, Val
 | Probador | El enlace de vista previa | Abre un navegador, juega el juego completo intentando ganar y perder, toma capturas | Informe de fallos |
 | Analista | Las respuestas de la sesión y las notas ya calculadas | Detecta patrones de error, agrupa alumnos, redacta la recomendación para cada uno y el resumen | Análisis y texto del reporte |
 | Refuerzo | El análisis | Define un objetivo de refuerzo por grupo y lanza de nuevo el flujo de creación | Borradores de refuerzo |
+| Lector | La foto de una hoja respondida a mano y las preguntas del juego, sin la clave | Lee el nombre y qué círculo marcó el niño en cada pregunta; lo que no distingue lo marca como dudoso | Una lectura que el profesor confirma o corrige |
 
 Dos tareas son código y no agentes, a propósito: el cálculo de notas y la construcción del Excel. Un número que el profesor va a pasar a su planilla no puede depender de un modelo.
 
@@ -365,6 +366,7 @@ Página estática (HTML, CSS y JavaScript sin framework) que la función web sir
 - **Mala conexión.** Las respuestas se guardan en el teléfono y se envían cuando vuelve la red.
 - **Modo salón.** Para escuelas donde los niños no tienen celular: una sola pantalla (el teléfono del profesor, un portátil o un televisor), el salón se divide en equipos y el juego reparte los turnos. El reporte sale por equipo.
 - **Hoja imprimible.** La misma actividad en una página lista para imprimir o fotocopiar, con espacio para el nombre. El servidor la genera como PDF con el navegador que ya usa el Probador. La clave de respuestas va aparte y solo al profesor.
+- **Hojas respondidas.** Con `/hojas` el profesor manda la foto de cada hoja. El Lector dice qué hay en el papel y el bot se lo muestra al profesor con los aciertos ya contados: «Ana Pérez: 1-B, 2-A… ¿La guardo así?». Nada se guarda sin ese toque. Si una marca o el nombre no se leen, el profesor los escribe («4 C», «nombre Ana Pérez») y el bot aplica la corrección sin volver a llamar al modelo. Al guardar, la hoja entra por `servicios/sesiones.py` igual que un niño que jugó en el celular: cuenta en el tablero, en las notas, en el Excel y en el refuerzo. Solo se pueden sumar hojas mientras el juego está abierto, y cada lectura queda en la bitácora de agentes.
 
 Meta de peso: menos de 200 KB en total para que abra en un celular de gama baja con datos móviles.
 
@@ -527,6 +529,7 @@ Los códigos de sesión y los tokens son aleatorios y no adivinables. El tablero
 | Tablero en vivo | Una burbuja que se actualiza: quién va, quién terminó |
 | `Cerrar` o `/cerrar` | Cierra la sesión y dispara el reporte |
 | `Aprobar refuerzo` | Publica el juego de refuerzo propuesto |
+| `/hojas` y fotos | Lee cada hoja respondida a mano y pide confirmación: `Guardar` · `Corregir` · `Descartar`. `/listo` termina la tanda |
 | `/reporte` | Reenvía el Excel |
 | `/tablero` | Entrega el código para el panel de Deska |
 | `/borrar` | Borra los datos de los alumnos de una sesión |
@@ -549,6 +552,7 @@ Los códigos de sesión y los tokens son aleatorios y no adivinables. El tablero
 | Notas | Cálculo, estados y escala | Pruebas unitarias con casos límite |
 | Excel | Hojas y columnas esperadas | Generar y reabrir con openpyxl |
 | Agentes | La salida cumple el contrato y las preguntas son correctas | Cinco pedidos fijos de temas y edades distintos, con revisión humana |
+| Hojas | De la foto a la respuesta guardada, con dudas, correcciones y descartes | `server/tests/test_hojas.py`, con un modelo simulado |
 | Juego | Corre en un celular de gama baja | Teléfono real y red limitada |
 | Extremo a extremo | Del audio al Excel y al refuerzo | El guion de [DEMO.md](DEMO.md) completo, dos veces seguidas, antes de grabar |
 

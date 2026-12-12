@@ -11,7 +11,7 @@ import logging
 
 from sqlalchemy import select
 
-from tizapp.agents import analista, constructor, modelo, orquestador, pedagogo, probador, refuerzo, validador, voz
+from tizapp.agents import analista, constructor, lector, modelo, orquestador, pedagogo, probador, refuerzo, validador, voz
 from tizapp.agents.bitacora import Bitacora
 from tizapp.almacen import almacen
 from tizapp.config import config
@@ -19,7 +19,7 @@ from tizapp.db import sesion_db
 from tizapp.db.modelos import Juego, Refuerzo, Solicitud, ahora
 from tizapp.notificador import notificador
 from tizapp.report import analisis as calculo, datos as datos_mod
-from tizapp.servicios import juegos, sesiones
+from tizapp.servicios import hojas, juegos, sesiones
 
 log = logging.getLogger("tizapp.agentes")
 RONDAS_DE_CORRECCION = 2
@@ -374,6 +374,55 @@ def crear_juego(solicitud_id: int) -> None:
     notificador().mensaje(sol["chat"], "No logré armar un juego confiable con ese pedido, así que prefiero no entregarte uno dudoso. "
                                        "Prueba a decírmelo de otra forma: tema, edad de los niños y cuántas preguntas.")
     log.error("Solicitud %s fallida: %s", sol["id"], ultimo_error)
+
+
+# --- Leer una hoja respondida a mano ---------------------------------------------------------------
+
+def leer_hoja(solicitud_id: int) -> None:
+    """De la foto de una hoja a la lectura que el profesor confirma. Aquí no se guarda ninguna respuesta."""
+    with sesion_db() as db:
+        solicitud = db.get(Solicitud, solicitud_id)
+        if solicitud is None:
+            raise ValueError(f"No existe la solicitud {solicitud_id}")
+        if solicitud.estado != "recibida":
+            return
+        sol = {"id": solicitud.id, "medio": solicitud.ruta_medio or "", "chat": solicitud.profesor.telegram_chat_id,
+               "mensaje": solicitud.mensaje_id, "codigo": _datos(solicitud).get("codigo", "")}
+    bit = Bitacora(sol["id"], sol["chat"], sol["mensaje"], "Leyendo la hoja…")
+
+    def terminar(texto: str) -> None:
+        _marcar(sol["id"], estado="fallida")
+        _decir(sol["chat"], bit, texto)
+
+    if not modelo.disponible():
+        return terminar("Todavía no puedo leer hojas: falta configurar la clave del modelo en el servidor.")
+    with sesion_db() as db:
+        sesion = sesiones.buscar(db, sol["codigo"])
+        if sesion is None or sesion.estado != "abierta":
+            return terminar("Ese juego ya cerró, así que no puedo sumarle esta hoja.")
+        preguntas = hojas.preguntas_de(sesion)
+    try:
+        ruta = f"medios/{sol['id']}/hoja.jpg"
+        if not almacen().existe(ruta):
+            almacen().guardar(ruta, notificador().archivo(sol["medio"].removeprefix("telegram:")))
+        with bit.paso("Lector") as paso:
+            lectura, uso = lector.leer(almacen().leer(ruta), preguntas)
+            paso.sumar(uso)
+            hoja = hojas.acomodar(lectura, preguntas)
+            claras = sum(1 for r in hoja["respuestas"] if r is not None)
+            paso.resumen = (f"leí la hoja de {hoja['nombre'] or 'un alumno sin nombre legible'}: {claras} de {len(preguntas)} "
+                            "respuestas claras") if lectura["es_hoja"] else "la foto no es una hoja de Tizapp"
+    except Exception:
+        log.exception("No se pudo leer la hoja de la solicitud %s", sol["id"])
+        return terminar("No logré leer esa foto. Tómala de nuevo, con buena luz y la hoja completa, y mándamela otra vez.")
+    if not lectura["es_hoja"]:
+        return terminar("Esa foto no parece una hoja de Tizapp. Mándame la hoja impresa completa, con el código que trae arriba. "
+                        "Si lo que quieres es un juego nuevo a partir de esa página, escribe /listo y vuelve a enviarla.")
+    with sesion_db() as db:
+        sesion = sesiones.buscar(db, sol["codigo"])
+        texto, botones = hojas.texto(hoja, sesion), hojas.botones(hoja, sol["id"])
+    _marcar(sol["id"], estado="por_confirmar", hoja=hoja)
+    _decir(sol["chat"], bit, texto, botones)
 
 
 # --- Cerrar una sesión: notas, análisis, Excel y refuerzos ----------------------------------------

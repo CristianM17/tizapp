@@ -417,3 +417,23 @@ def test_el_constructor_elige_el_minijuego_y_el_codigo_cuida_que_quepa(entorno):
     propuesta["preguntas"] = [falso.pregunta(e) for e in falso.VERDAD]
     juego = constructor.ensamblar(falso.pedido(), propuesta, constructor.armado_simple(propuesta), origen, dudosas=[])
     assert [n["minijuego"] for n in juego["niveles"]] == ["atrapar", "globos"]
+
+
+def test_un_refuerzo_pedido_por_el_profesor_no_necesita_sesion_de_origen(entorno):
+    """«Hazme un repaso de la tabla del 7»: es un refuerzo, con pistas, y no nace de los errores de otra sesión."""
+    from tizapp import contrato
+    from tizapp.agents import constructor
+
+    preguntas = [falso.pregunta(e) for e in falso.VERDAD]
+    propuesta = {"titulo": "Repaso", "tema": "fracciones", "subtemas": falso.SUBTEMAS, "preguntas": preguntas}
+    armado = {"titulo": "Repaso", "mascota": "zorro", "escenario": "selva", "paleta": "fresca",
+              "niveles": [{"titulo": "Nivel", "explicacion": "", "numeros": [1, 2, 3], "minijuego": "atrapar"},
+                          {"titulo": "Nivel", "explicacion": "", "numeros": [4, 5, 6], "minijuego": "globos"}]}
+
+    juego = constructor.ensamblar(falso.pedido(categoria="refuerzo"), propuesta, armado, {"tipo": "voz", "refuerzo_de": None}, dudosas=[])
+
+    assert juego["meta"]["categoria"] == "refuerzo"
+    assert contrato.validar(juego) == []
+    # Lo contrario sigue prohibido: una evaluación no puede decir que nació de otra sesión
+    juego["meta"]["categoria"], juego["meta"]["origen"]["refuerzo_de"] = "evaluacion", "K7M4QX"
+    assert "meta.origen.refuerzo_de: solo los juegos de refuerzo lo llevan" in contrato.validar(juego)

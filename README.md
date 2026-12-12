@@ -228,6 +228,10 @@ Tizapp trae dos paneles para Deska:
 - **Tablero del profe** (`deska/tablero-del-profe`): muestra en el lienzo el avance de la clase en vivo: quién juega, quién terminó y en qué tema se equivocan.
 - **Plan de clases** (`deska/plan-de-clases`): la lista de clases que el profesor quiere evaluar. Los agentes de Deska la llenan y la leen con tres acciones (`agregar_clase`, `ver_plan`, `marcar_pedida`); el profesor copia cada pedido y lo envía al bot.
 
+![Los dos paneles de Tizapp en el lienzo de Deska: el Tablero del profe con la clase en vivo y el Plan de clases con dos clases que agregó un agente](docs/capturas/deska-paneles.png)
+
+La captura es de la aplicación de Deska: las dos clases del Plan las agregó un agente de Deska con la acción `agregar_clase`.
+
 Para instalarlos: en Deska, **Marketplace**, **Yours**, **My panels**, **Create a panel**, **Build a panel**, **Load a folder**, y elegir la carpeta del panel. El paso a paso, las acciones y lo que se probó están en [docs/DESKA.md](docs/DESKA.md).
 
 ## Cómo responde a los criterios del Deskathon

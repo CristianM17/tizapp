@@ -216,7 +216,8 @@
     ["tema", "edad", "dia"].forEach((id, i) => { document.getElementById(id).value = escrito[i]; });
     if (conFoco && document.getElementById(conFoco)) document.getElementById(conFoco).focus();
     caja.append(el("p", "pie", clases.length ? `${pendientes} por pedir de ${clases.length}` : "Tizapp arma el juego; tú apruebas."));
-    titulo(pendientes ? `Plan de clases · ${pendientes} por pedir` : "Plan de clases");
+    // Deska ya antepone el nombre del panel al título.
+    titulo(pendientes ? `${pendientes} por pedir` : "Plan de clases");
   }
 
   (async function iniciar() {

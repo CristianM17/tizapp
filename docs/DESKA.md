@@ -160,6 +160,8 @@ El manifiesto del Tablero del profe se revisó además contra las reglas del val
 
 Una cosa que hay que saber al repetirlo: la tarea tiene que abrirse **después** de cargar el panel y de tener encendido Panel MCPs. Una sesión de agente que ya estaba abierta no recibe las herramientas `panels_connected` y `panel_action`, y responde que no ve el panel.
 
+- Después de corregir el refresco del panel, se repitió con una tarea nueva: las dos clases aparecieron solas en el panel abierto, unos segundos después de que el agente las agregó. La captura del README sale de esa grabación.
+
 **Falta:** `marcar_pedida` desde un agente (en el simulador sí se probó) y publicar los paneles en el Marketplace, que depende de la revisión de Deska.
 
 ## Deska durante la construcción

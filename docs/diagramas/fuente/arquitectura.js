@@ -47,7 +47,7 @@
 
     // Fuera de AWS
     ["telegram", 1740, 352, "Res_Chat_48_Light.svg", "Telegram Bot API", "el chat del profesor: bitácora, vista previa, QR y Excel", "recurso ancho"],
-    ["claude", 1740, 580, "Res_Generic-Application_48_Light.svg", "API de Claude", "Anthropic: el modelo de los siete agentes", "recurso ancho"],
+    ["modelo", 1740, 580, "Res_Generic-Application_48_Light.svg", "API de OpenAI", "el modelo que usan los agentes", "recurso ancho"],
   ];
 
   // Flechas: trazo SVG, etiqueta, posición de la etiqueta, alineación

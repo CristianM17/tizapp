@@ -40,7 +40,7 @@ docker push "$ECR/tizapp:$TAG"
 desplegar() {
   $AWS cloudformation deploy --stack-name tizapp --template-file infra/cloudformation.yml \
     --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset \
-    --parameter-overrides ImagenUri="$ECR/tizapp:$TAG" UrlPublica="$1"
+    --parameter-overrides ImagenUri="$ECR/tizapp:$TAG" UrlPublica="$1" Modelo="${MODELO:-gpt-5.5}"
 }
 url() {
   $AWS cloudformation describe-stacks --stack-name tizapp \

@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "tizapp-plan",
+  "name": "Plan de clases",
+  "version": "0.1.0",
+  "description": "Las clases de la semana que quieres evaluar con Tizapp. Tus agentes las agregan; tú copias el pedido y lo envías al bot.",
+  "author": "JFB DEVS",
+  "icon": "icon.svg",
+  "color": "#0f7b6c",
+  "category": "productivity",
+  "permissions": ["agent", "clipboard-write"],
+  "sdk": 8,
+  "contributes": {
+    "panel": {
+      "entry": "index.html",
+      "scope": "workspace",
+      "size": { "width": 360, "height": 480 }
+    }
+  },
+  "agent": {
+    "summary": "Lista de clases que un profesor quiere evaluar con un juego de Tizapp. Los agentes agregan clases, leen el plan y marcan las que ya se pidieron.",
+    "actions": [
+      {
+        "name": "agregar_clase",
+        "description": "Agrega al plan una clase para evaluar: el tema, la edad de los alumnos y, si se sabe, el dia de la semana. Una llamada por clase.",
+        "kind": "write",
+        "input": {
+          "type": "object",
+          "properties": {
+            "tema": { "type": "string", "maxLength": 120, "description": "Tema de la clase, por ejemplo: fracciones equivalentes." },
+            "edad": { "type": "integer", "minimum": 5, "maximum": 16, "description": "Edad de los alumnos en anos." },
+            "dia": { "type": "string", "maxLength": 12, "enum": ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado"] }
+          },
+          "required": ["tema", "edad"]
+        }
+      },
+      {
+        "name": "ver_plan",
+        "description": "Lee todas las clases del plan: tema, edad, dia, el pedido listo para enviar al bot de Tizapp y si el profesor ya lo pidio.",
+        "kind": "read",
+        "input": { "type": "object" },
+        "output": {
+          "type": "object",
+          "properties": {
+            "clases": {
+              "type": "array",
+              "maxItems": 60,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "tema": { "type": "string", "maxLength": 120 },
+                  "edad": { "type": "integer", "minimum": 5, "maximum": 16 },
+                  "dia": { "type": "string", "maxLength": 12 },
+                  "pedido": { "type": "string", "maxLength": 200 },
+                  "pedida": { "type": "boolean" }
+                },
+                "required": ["tema", "edad", "dia", "pedido", "pedida"]
+              }
+            }
+          },
+          "required": ["clases"]
+        }
+      },
+      {
+        "name": "marcar_pedida",
+        "description": "Marca como ya pedida la primera clase pendiente con ese tema. Responde not_found si no hay una clase pendiente con ese tema.",
+        "kind": "write",
+        "input": {
+          "type": "object",
+          "properties": { "tema": { "type": "string", "maxLength": 120 } },
+          "required": ["tema"]
+        }
+      }
+    ]
+  }
+}

@@ -30,7 +30,7 @@ Dos minutos como máximo. Pantalla del celular de la profesora a la izquierda y 
 | 0:55 – 1:15 | Tres celulares jugando: Sofía mueve la oveja y atrapa "1/4" mientras caen las demás; Mateo revienta un globo; confeti y estrellas. Corte al modo salón en un televisor. En el chat de Marta, el tablero: "2 de 3 terminaron" | "Los niños entran con un código, sin cuenta, y juegan de verdad: atrapan la respuesta, revientan el globo. Si no hay celulares, juegan por equipos en una sola pantalla, o en papel." |
 | 1:15 – 1:35 | Marta toca "Cerrar". Llega el Excel. Se abre: hoja de notas y hoja de recomendaciones | "Al cerrar, Marta recibe las notas listas para su planilla y qué le cuesta a cada niño." |
 | 1:35 – 1:50 | Mensaje del agente: "Sofía y Mateo comparan mirando solo el número de abajo. Les preparé un refuerzo". Marta aprueba. Sofía juega el refuerzo, con pistas | "Y lo que ninguna otra herramienta hace: un agente convierte los errores de cada grupo en un juego nuevo, hecho para ellos." |
-| 1:50 – 2:00 | El panel "Tablero del profe" dentro de Deska. Nombre y repositorio | "Tizapp. El profe lo pide con su voz; los agentes hacen el resto." |
+| 1:50 – 2:00 | En Deska: un agente agrega una clase al panel "Plan de clases" y, al lado, el panel "Tablero del profe" con la clase en vivo. Nombre y repositorio | "Tizapp. El profe lo pide con su voz; los agentes hacen el resto." |
 
 Para grabar:
 
@@ -64,7 +64,7 @@ Más mecánicas de juego y tipos de pregunta, un tutor que dé pistas en vivo, m
 <!-- /texto -->
 
 <!-- texto:panel max=500 -->
-"Tablero del profe" es un panel para Deska. El profesor pega el código de su clase y ve en su lienzo, en vivo, quién va jugando, quién terminó y en qué tema se están equivocando, al lado de sus otros paneles. Se carga desde la carpeta deska/tablero-del-profe del repositorio con Build a panel, Load a folder; el paso a paso está en docs/DESKA.md.
+Dos paneles. "Tablero del profe" muestra en el lienzo la clase en vivo: quién juega, quién terminó y en qué tema se equivocan. "Plan de clases" guarda las clases por evaluar y tiene acciones para los agentes de Deska: agregar_clase, ver_plan y marcar_pedida; un agente lo llena y el profesor copia cada pedido al bot. Se cargan con Build a panel, Load a folder, desde deska/tablero-del-profe y deska/plan-de-clases. El paso a paso está en el README y en docs/DESKA.md.
 <!-- /texto -->
 
 ## Antes de entregar

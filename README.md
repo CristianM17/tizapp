@@ -150,7 +150,7 @@ Todo el recorrido está escrito: del mensaje del profesor al juego revisado, de 
 | Notas, análisis por subtema, grupos de refuerzo y Excel de cinco hojas | Funciona |
 | Cierre por tiempo, por orden del profesor o cuando terminan todos | Funciona |
 | Código QR y hoja imprimible en PDF | Funciona |
-| Tablero en vivo y panel de Deska (`deska/tablero-del-profe`) | Funciona en navegador; falta cargarlo en Deska |
+| Tablero en vivo y paneles de Deska (`deska/tablero-del-profe`, `deska/plan-de-clases`) | El tablero funciona en el chat. Los dos paneles se cargaron y funcionaron dentro de Deska, y un agente de Deska agregó clases y leyó el plan con las acciones del panel |
 | Bot de Telegram (`server/tizapp/bot`): pedido por texto, voz o foto, botones, bitácora, tablero en el chat, cierre y comandos | Probado de punta a punta con un modelo simulado; falta la primera conversación real |
 | Los siete agentes (`server/tizapp/agents`): Orquestador, Pedagogo, Validador, Constructor, Probador, Analista y Refuerzo | El camino entre ellos está probado con un modelo simulado y las llamadas se comprobaron contra el SDK real con la red simulada. El Probador juega en un navegador de verdad. Falta la primera corrida con el modelo real |
 | Despliegue en AWS (`infra/`) | Desplegado; ver [docs/AWS.md](docs/AWS.md) para lo que se comprobó allí |
@@ -206,7 +206,7 @@ tizapp/
     AWS.md           recursos, despliegue, costo y apagado
     PLAN.md          reparto, cronograma y regla de recorte
     DEMO.md          guion del video y textos de la entrega
-    DESKA.md         panel de Deska
+    DESKA.md         paneles de Deska
     CONTEXTO.md      el reto, las alternativas y las decisiones
     DESPUES_DEL_EVENTO.md
     diagramas/       los diagramas de la arquitectura como imágenes
@@ -223,7 +223,16 @@ tizapp/
 
 ## Integración con Deska
 
-Tizapp se integra a Deska como panel de la comunidad: **Tablero del profe**, que muestra dentro de Deska el avance de la clase en vivo. El plan, el manifiesto y los límites del entorno de paneles están en [docs/DESKA.md](docs/DESKA.md).
+Tizapp trae dos paneles para Deska:
+
+- **Tablero del profe** (`deska/tablero-del-profe`): muestra en el lienzo el avance de la clase en vivo: quién juega, quién terminó y en qué tema se equivocan.
+- **Plan de clases** (`deska/plan-de-clases`): la lista de clases que el profesor quiere evaluar. Los agentes de Deska la llenan y la leen con tres acciones (`agregar_clase`, `ver_plan`, `marcar_pedida`); el profesor copia cada pedido y lo envía al bot.
+
+![Los dos paneles de Tizapp en el lienzo de Deska: el Tablero del profe con la clase en vivo y el Plan de clases con dos clases que agregó un agente](docs/capturas/deska-paneles.png)
+
+La captura es de la aplicación de Deska: las dos clases del Plan las agregó un agente de Deska con la acción `agregar_clase`.
+
+Para instalarlos: en Deska, **Marketplace**, **Yours**, **My panels**, **Create a panel**, **Build a panel**, **Load a folder**, y elegir la carpeta del panel. El paso a paso, las acciones y lo que se probó están en [docs/DESKA.md](docs/DESKA.md).
 
 ## Cómo responde a los criterios del Deskathon
 
@@ -234,7 +243,7 @@ Tizapp se integra a Deska como panel de la comunidad: **Tablero del profe**, que
 | Para el consumidor | 20 | Un profesor que solo manda un audio; niños sin cuenta; modo salón y hoja imprimible para escuelas sin celulares |
 | Originalidad | 15 | Circuito cerrado: crear, aplicar, entender a cada niño y reforzar |
 | Video y descripción | 10 | Una sola historia en dos minutos: [docs/DEMO.md](docs/DEMO.md) |
-| Extra: integrado a Deska | +10 | Panel "Tablero del profe" |
+| Extra: integrado a Deska | +10 | Panel "Tablero del profe" (la clase en vivo) y panel "Plan de clases", con acciones que usan los agentes de Deska |
 
 ## Privacidad y uso responsable
 

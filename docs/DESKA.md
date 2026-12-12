@@ -2,7 +2,7 @@
 
 El Deskathon da hasta 10 puntos extra por integrarse a Deska: **7** si el proyecto funciona como panel de la comunidad y **3** si otros agentes de Deska pueden usar sus acciones. Este documento define qué se construye para cada uno y qué límites del entorno de paneles hay que respetar.
 
-Fuentes: [tutorial del primer panel](https://deska.dev/docs/tutorial-first-panel), [paneles con acciones para agentes](https://deska.dev/docs/panel-mcp) y los [ejemplos oficiales](https://github.com/0xPasho/deska-panels-examples). Lo que sigue se leyó de esa documentación el 11 de diciembre de 2026, junto con las referencias del [SDK](https://deska.dev/docs/panel-sdk) y del [manifiesto](https://deska.dev/docs/panel-manifest). Hay dos paneles escritos: `deska/tablero-del-profe` (los 7 puntos) y `deska/plan-de-clases` (los 3 puntos). Los dos se probaron en un simulador local que sirve la carpeta con la misma política de seguridad que la documentación describe para Deska; qué se comprobó y qué falta está en [Qué se probó](#qué-se-probó).
+Fuentes: [tutorial del primer panel](https://deska.dev/docs/tutorial-first-panel), [paneles con acciones para agentes](https://deska.dev/docs/panel-mcp) y los [ejemplos oficiales](https://github.com/0xPasho/deska-panels-examples). Lo que sigue se leyó de esa documentación el 11 de diciembre de 2026, junto con las referencias del [SDK](https://deska.dev/docs/panel-sdk) y del [manifiesto](https://deska.dev/docs/panel-manifest). Hay dos paneles escritos: `deska/tablero-del-profe` (los 7 puntos) y `deska/plan-de-clases` (los 3 puntos). El Tablero del profe ya se cargó y funcionó dentro de la aplicación de Deska; el Plan de clases se probó en un simulador local del entorno de paneles. Qué se comprobó y qué falta está en [Qué se probó](#qué-se-probó).
 
 ## Qué es un panel
 
@@ -152,7 +152,9 @@ No se usó la herramienta de vista previa del repositorio de ejemplos; se escrib
 
 El manifiesto del Tablero del profe se revisó además contra las reglas del validador publicado en los ejemplos oficiales (campos, largo de textos, forma del nombre del servidor, tipos de archivo).
 
-**Falta:** cargar los dos paneles en la aplicación de Deska y ver las acciones funcionar con un agente real. El simulador no es Deska: si Deska rechaza algo que aquí pasó, Deska tiene la razón.
+**En la aplicación de Deska (Windows, 11 de diciembre de 2026):** el Tablero del profe se cargó con Load a folder, pasó la validación y mostró en el lienzo una sesión real del servidor desplegado: título de la sesión, quién terminó y los temas con más errores.
+
+**Falta:** cargar el Plan de clases en la aplicación y ver las acciones funcionar con un agente real. El simulador no es Deska: si Deska rechaza algo que aquí pasó, Deska tiene la razón.
 
 ## Deska durante la construcción
 

@@ -41,8 +41,6 @@ Kahoot, Wordwall o MagicSchool ayudan a hacer la actividad. Ninguna de las herra
 | Qué pasa con quien no aprendió | Nada | Juego de refuerzo hecho con sus errores reales |
 | Si los niños no tienen celular | No sirve | Modo salón y hoja imprimible |
 
-El análisis completo de alternativas está en [docs/CONTEXTO.md](docs/CONTEXTO.md).
-
 ### El niño juega, no llena un cuestionario
 
 ![Los minijuegos: atrapar la respuesta y reventar el globo](docs/capturas/minijuegos.png)
@@ -206,11 +204,9 @@ tizapp/
   docs/
     ARQUITECTURA.md  componentes, flujos, agentes, datos y API
     AWS.md           recursos, despliegue, costo y apagado
-    PLAN.md          reparto, cronograma y regla de recorte
     DEMO.md          guion del video y textos de la entrega
     DESKA.md         paneles de Deska
-    CONTEXTO.md      el reto, las alternativas y las decisiones
-    DESPUES_DEL_EVENTO.md
+    DESPUES_DEL_EVENTO.md   lo que sigue: versiones, vigencia y edición de juegos
     diagramas/       los diagramas de la arquitectura como imágenes
   infra/             plantilla de CloudFormation, guion de despliegue y guion para poner las claves
   server/            API, juego servido, notas, Excel y tablero; pruebas en server/tests
@@ -257,7 +253,7 @@ Para instalarlos: en Deska, **Marketplace**, **Yours**, **My panels**, **Create 
 
 ## Equipo
 
-**JFB DEVS**: Cristian Marín y Pedro Restrepo. Reparto y cronograma en [docs/PLAN.md](docs/PLAN.md).
+**JFB DEVS**: Cristian Marín y Pedro Restrepo.
 
 ## Licencia
 

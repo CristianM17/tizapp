@@ -2,7 +2,7 @@
 
 Cómo está armado Tizapp: qué corre dónde, cómo se coordinan los agentes y qué contratos unen las piezas. Revisión del 11 de diciembre de 2026: se recorta el alcance a lo que cabe en el evento, se define el despliegue en AWS y se agregan el modo salón, la entrada por foto, la hoja imprimible y el tablero en vivo.
 
-Lo que dice "propuesta" lo confirma el equipo antes de construirlo. La lista completa está en la [sección 14](#14-decisiones).
+Las decisiones del equipo y en qué quedó cada una están en la [sección 14](#14-decisiones).
 
 Los diagramas se dibujan aquí mismo en GitHub; también están como imágenes en [`docs/diagramas`](diagramas/).
 
@@ -567,12 +567,12 @@ Los códigos de sesión y los tokens son aleatorios y no adivinables. El tablero
 | 5 | Pistas precalculadas; tutor en vivo para después | Resuelta |
 | 6 | Licencia MIT | Resuelta |
 | 7 | Cuenta personal de AWS, `us-east-1`, Lambda con Function URL, SQS, RDS y S3 | Resuelta el 11 de diciembre |
-| 8 | Recorte de alcance: una mecánica, formato mixto, evaluación y refuerzo | Propuesta |
-| 9 | El refuerzo sube a imprescindible; versionado, vigencia y edición por comandos bajan a después del evento | Propuesta |
-| 10 | Siete agentes; notas y Excel como código | Propuesta |
-| 11 | Ilustraciones descritas con datos y dibujadas en SVG, en lugar de un banco de imágenes por pregunta | Propuesta |
-| 12 | Modo salón, entrada por foto, hoja imprimible y tablero en vivo | Propuesta |
-| 13 | Voz con Amazon Transcribe; Whisper como alternativa detrás de la misma interfaz | Propuesta |
+| 8 | Recorte de alcance: opción múltiple y verdadero o falso, evaluación y refuerzo | Construido; después se sumaron los minijuegos de atrapar y de globos |
+| 9 | El refuerzo sube a imprescindible; versionado, vigencia y edición por comandos bajan a después del evento | Construido el refuerzo; lo demás está en [DESPUES_DEL_EVENTO.md](DESPUES_DEL_EVENTO.md) |
+| 10 | Siete agentes; notas y Excel como código | Construido |
+| 11 | Ilustraciones descritas con datos y dibujadas en SVG, en lugar de un banco de imágenes por pregunta | Construido |
+| 12 | Modo salón, entrada por foto, hoja imprimible y tablero en vivo | Construido |
+| 13 | Voz con Amazon Transcribe; Whisper como alternativa detrás de la misma interfaz | Construido con Amazon Transcribe |
 | 14 | OpenAI, `gpt-5.5` configurable por variable; tope de gasto tras medir el primer día | Decidido el 11 de diciembre: el equipo usa OpenAI |
-| 15 | Panel de Deska "Tablero del profe" | Propuesta, ver [DESKA.md](DESKA.md) |
-| 16 | Reparto en dos frentes | Propuesta, ver [PLAN.md](PLAN.md) |
+| 15 | Paneles de Deska: "Tablero del profe" y "Plan de clases" | Construidos y comprobados dentro de Deska, ver [DESKA.md](DESKA.md) |
+| 16 | Reparto en dos frentes: del pedido al juego aprobado, y del niño al reporte | Así se trabajó |

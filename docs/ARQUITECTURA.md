@@ -49,7 +49,7 @@ flowchart LR
 | Juego del alumno | `player/` | Página estática que dibuja el juego a partir del JSON público |
 | API de sesión | `server/tizapp/api` | Entrega el juego, recibe respuestas, corrige y cierra sesiones |
 | Reportes | `server/tizapp/report` | Notas con código determinista y Excel |
-| Panel de Deska | `deska/` | Tablero del profesor dentro de Deska ([DESKA.md](DESKA.md)) |
+| Paneles de Deska | `deska/` | Tablero del profesor dentro de Deska y Plan de clases, con acciones para los agentes de Deska ([DESKA.md](DESKA.md)) |
 | Infraestructura | `infra/` | Plantilla de CloudFormation y guía de despliegue ([AWS.md](AWS.md)) |
 
 ## 3. Arquitectura en AWS

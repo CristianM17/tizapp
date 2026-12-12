@@ -19,7 +19,7 @@ class Profesor(Base):
     telegram_user_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
     telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger)
     nombre: Mapped[str] = mapped_column(String(80), default="")
-    # Qué espera el bot del próximo mensaje: "" | "cambio:<juego>"
+    # Qué espera el bot del próximo mensaje: "" | "cambio:<juego>" | "hojas:<código>" | "hoja:<solicitud>"
     estado_chat: Mapped[str] = mapped_column(String(40), default="")
     creado_en: Mapped[datetime] = mapped_column(DateTime, default=ahora)
 
@@ -29,10 +29,10 @@ class Solicitud(Base):
     __tablename__ = "solicitudes"
     id: Mapped[int] = mapped_column(primary_key=True)
     profesor_id: Mapped[int] = mapped_column(ForeignKey("profesores.id"))
-    origen: Mapped[str] = mapped_column(String(10), default="texto")      # voz | texto | foto
+    origen: Mapped[str] = mapped_column(String(10), default="texto")      # voz | texto | foto | hoja
     texto: Mapped[str] = mapped_column(Text, default="")
     ruta_medio: Mapped[str | None] = mapped_column(String(200))
-    # recibida | esperando_dato | en_proceso | lista | fallida
+    # recibida | esperando_dato | en_proceso | lista | fallida; una hoja: por_confirmar | guardada | descartada
     estado: Mapped[str] = mapped_column(String(20), default="recibida")
     paso_actual: Mapped[str] = mapped_column(String(30), default="")
     mensaje_id: Mapped[int | None] = mapped_column(BigInteger)            # la burbuja de bitácora en el chat

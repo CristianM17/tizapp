@@ -51,6 +51,14 @@ def crear_refuerzo(mensaje: dict) -> None:
     flujo.crear_refuerzo(mensaje["solicitud_id"])
 
 
+@trabajo("leer_hoja")
+def leer_hoja(mensaje: dict) -> None:
+    """Lee la foto de una hoja respondida a mano y le muestra al profesor lo que entendió."""
+    from tizapp.agents import flujo
+
+    flujo.leer_hoja(mensaje["solicitud_id"])
+
+
 @trabajo("hacer_hoja")
 def hacer_hoja(mensaje: dict) -> None:
     """Prepara el PDF de la hoja imprimible apenas se publica el juego."""

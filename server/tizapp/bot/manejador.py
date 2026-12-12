@@ -2,6 +2,7 @@
 import json
 import logging
 import os
+import re
 import time
 
 from sqlalchemy import func, select
@@ -18,7 +19,7 @@ from tizapp.db.modelos import (ActualizacionTelegram, Intento, Juego, Participan
                                Respuesta, Sesion, Solicitud, ahora)
 from tizapp.notificador import notificador
 from tizapp.report import datos as datos_mod, tablero as tablero_mod
-from tizapp.servicios import juegos, sesiones
+from tizapp.servicios import hojas, juegos, sesiones
 
 log = logging.getLogger("tizapp.bot")
 
@@ -29,6 +30,11 @@ def _permitidos() -> set[int]:
 
 def _tope_diario() -> int:
     return int(os.environ.get("TIZAPP_TOPE_DIARIO", "15"))
+
+
+def _tope_hojas() -> int:
+    """Hojas leídas por día y por profesor: cada foto es una llamada al modelo."""
+    return int(os.environ.get("TIZAPP_TOPE_HOJAS", "120"))
 
 
 def _tope_global() -> int:
@@ -81,6 +87,18 @@ def _mensaje(m: dict) -> None:
 
     with sesion_db() as db:
         profesor = _profesor(db, quien, chat)
+        # 0. Hojas respondidas a mano: la corrección de una lectura o la foto de otra hoja
+        if profesor.estado_chat.startswith("hoja:") and texto and not (voz or foto):
+            if _corregir_hoja(db, n, profesor, chat, texto):
+                return
+        if foto and (profesor.estado_chat.startswith(("hojas:", "hoja:")) or re.search(r"\bhojas?\b", texto, re.I)):
+            solicitud_id = _recibir_hoja(db, n, profesor, chat, foto["file_id"])
+            db.commit()
+            if solicitud_id is not None:
+                cola.encolar({"tipo": "leer_hoja", "solicitud_id": solicitud_id})
+            return
+        if profesor.estado_chat.startswith(("hojas:", "hoja:")):
+            profesor.estado_chat = ""               # cualquier otro mensaje termina la tanda de hojas
         # 1. ¿Estaba pidiendo un cambio a un juego en revisión?
         if profesor.estado_chat.startswith("cambio:") and texto:
             juego = db.get(Juego, int(profesor.estado_chat.split(":")[1]))
@@ -113,8 +131,9 @@ def _mensaje(m: dict) -> None:
             return
         # 3. Un pedido nuevo
         hoy = ahora().replace(hour=0, minute=0, second=0, microsecond=0)
-        usados = db.scalar(select(func.count(Solicitud.id)).where(Solicitud.profesor_id == profesor.id, Solicitud.creada_en >= hoy))
-        de_todos = db.scalar(select(func.count(Solicitud.id)).where(Solicitud.creada_en >= hoy))
+        usados = db.scalar(select(func.count(Solicitud.id)).where(Solicitud.profesor_id == profesor.id, Solicitud.creada_en >= hoy,
+                                                                  Solicitud.origen != "hoja"))
+        de_todos = db.scalar(select(func.count(Solicitud.id)).where(Solicitud.creada_en >= hoy, Solicitud.origen != "hoja"))
         if usados >= _tope_diario() or de_todos >= _tope_global():
             n.mensaje(chat, textos.TOPE)
             return
@@ -131,6 +150,121 @@ def _mensaje(m: dict) -> None:
     cola.encolar({"tipo": "crear_juego", "solicitud_id": solicitud_id})
 
 
+# --- Hojas respondidas a mano -------------------------------------------------------------------
+
+def _sesion_de_hojas(db, profesor: Profesor) -> Sesion | None:
+    """El juego abierto al que van las hojas: el de la tanda en curso o, si no hay, el más reciente."""
+    estado = profesor.estado_chat
+    if estado.startswith("hojas:"):
+        sesion = sesiones.buscar(db, estado.split(":")[1])
+    elif estado.startswith("hoja:"):
+        anterior = db.get(Solicitud, int(estado.split(":")[1]))
+        sesion = sesiones.buscar(db, json.loads(anterior.datos or "{}").get("codigo", "")) if anterior else None
+    else:
+        sesion = None
+    if sesion is not None and sesion.estado == "abierta" and sesion.juego.profesor_id == profesor.id:
+        return sesion
+    abiertas = _sesiones_del_profesor(db, profesor, "abierta")
+    return abiertas[0] if abiertas else None
+
+
+def _recibir_hoja(db, n, profesor: Profesor, chat: int, file_id: str) -> int | None:
+    """Anota la foto de una hoja y devuelve la solicitud que leerá el Lector. None si no se puede recibir."""
+    sesion = _sesion_de_hojas(db, profesor)
+    if sesion is None:
+        profesor.estado_chat = ""
+        n.mensaje(chat, textos.HOJAS_SIN_SESION)
+        return None
+    hoy = ahora().replace(hour=0, minute=0, second=0, microsecond=0)
+    leidas = db.scalar(select(func.count(Solicitud.id)).where(Solicitud.profesor_id == profesor.id, Solicitud.creada_en >= hoy,
+                                                              Solicitud.origen == "hoja"))
+    if leidas >= _tope_hojas():
+        n.mensaje(chat, textos.TOPE_HOJAS)
+        return None
+    profesor.estado_chat = f"hojas:{sesion.codigo}"
+    solicitud = Solicitud(profesor_id=profesor.id, origen="hoja", ruta_medio=f"telegram:{file_id}", estado="recibida",
+                          datos=json.dumps({"codigo": sesion.codigo}))
+    db.add(solicitud)
+    db.flush()
+    solicitud.mensaje_id = n.mensaje(chat, textos.LEYENDO_HOJA)
+    return solicitud.id
+
+
+def _corregir_hoja(db, n, profesor: Profesor, chat: int, texto: str) -> bool:
+    """El profesor escribió qué corregir de la última lectura. False si ya no había nada que corregir."""
+    solicitud = db.get(Solicitud, int(profesor.estado_chat.split(":")[1]))
+    if solicitud is None or solicitud.profesor_id != profesor.id or solicitud.estado != "por_confirmar":
+        profesor.estado_chat = ""
+        return False
+    datos = json.loads(solicitud.datos or "{}")
+    sesion = sesiones.buscar(db, datos.get("codigo", ""))
+    if sesion is None or sesion.estado != "abierta":
+        profesor.estado_chat = ""
+        solicitud.estado = "fallida"
+        n.mensaje(chat, textos.HOJA_JUEGO_CERRADO)
+        return True
+    hoja = datos["hoja"]
+    if not hojas.corregir(hoja, texto):
+        n.mensaje(chat, textos.HOJA_NO_ENTENDI)
+        return True
+    solicitud.datos = json.dumps({**datos, "hoja": hoja}, ensure_ascii=False)
+    profesor.estado_chat = f"hojas:{sesion.codigo}"
+    n.mensaje(chat, hojas.texto(hoja, sesion), hojas.botones(hoja, solicitud.id))
+    return True
+
+
+def _sobre_hoja(c: dict, chat: int, quien: dict, accion: str, solicitud_id: int) -> None:
+    """Guardar, corregir o descartar lo que el Lector leyó en una hoja. Nada se guarda sin este toque."""
+    n = notificador()
+    cerrar = None
+    with sesion_db() as db:
+        profesor = _profesor(db, quien, chat)
+        solicitud = db.get(Solicitud, solicitud_id)
+        if solicitud is None or solicitud.profesor_id != profesor.id or solicitud.origen != "hoja":
+            n.responder_boton(c["id"], textos.NO_ES_TUYO)
+            return
+        if solicitud.estado != "por_confirmar":
+            n.responder_boton(c["id"], "Esa hoja ya se atendió")
+            return
+        datos = json.loads(solicitud.datos or "{}")
+        hoja = datos["hoja"]
+        burbuja = (c.get("message") or {}).get("message_id") or solicitud.mensaje_id
+        if accion == "hx":
+            solicitud.estado = "descartada"
+            n.responder_boton(c["id"], "Descartada")
+            n.editar(chat, burbuja, textos.HOJA_DESCARTADA)
+            return
+        if accion == "hc":
+            profesor.estado_chat = f"hoja:{solicitud.id}"
+            n.responder_boton(c["id"])
+            n.mensaje(chat, textos.HOJA_QUE_CORRIJO)
+            return
+        if not hoja["nombre"]:
+            n.responder_boton(c["id"], "Falta el nombre: toca Corregir")
+            return
+        sesion = sesiones.buscar(db, datos.get("codigo", ""))
+        try:
+            if sesion is None:
+                raise sesiones.SesionCerrada()
+            buenas, total, todos = hojas.guardar(db, sesion, hoja)
+        except sesiones.SesionCerrada:
+            db.rollback()
+            db.get(Solicitud, solicitud_id).estado = "fallida"
+            n.responder_boton(c["id"], "Ese juego ya cerró")
+            n.editar(chat, burbuja, textos.HOJA_JUEGO_CERRADO)
+            return
+        solicitud.estado = "guardada"
+        db.commit()
+        n.responder_boton(c["id"], "Guardada")
+        n.editar(chat, burbuja, textos.hoja_guardada(hoja["nombre"], buenas, total))
+        if sesion.mensaje_tablero_id is not None:
+            actualizar_tablero(sesion)
+        if todos:
+            cerrar = sesion.codigo
+    if cerrar:
+        cola.encolar({"tipo": "cerrar_sesion", "codigo": cerrar, "por": "todos"})
+
+
 # --- Comandos -----------------------------------------------------------------------------------
 
 def _sesiones_del_profesor(db, profesor: Profesor, estado: str) -> list[Sesion]:
@@ -142,8 +276,20 @@ def _comando(comando: str, quien: dict, chat: int) -> None:
     n = notificador()
     with sesion_db() as db:
         profesor = _profesor(db, quien, chat)
+        en_hojas = profesor.estado_chat.startswith(("hojas:", "hoja:"))
+        if en_hojas:
+            profesor.estado_chat = ""               # un comando termina la tanda de hojas
         if comando in ("/start", "/ayuda", "/help"):
             n.mensaje(chat, textos.AYUDA)
+        elif comando == "/hojas":
+            abiertas = _sesiones_del_profesor(db, profesor, "abierta")
+            if not abiertas:
+                n.mensaje(chat, textos.HOJAS_SIN_SESION)
+            else:
+                profesor.estado_chat = f"hojas:{abiertas[0].codigo}"
+                n.mensaje(chat, textos.hojas_listo(abiertas[0].juego.titulo))
+        elif comando == "/listo":
+            n.mensaje(chat, textos.HOJAS_FIN if en_hojas else textos.NUEVO)
         elif comando == "/cerrar":
             abiertas = _sesiones_del_profesor(db, profesor, "abierta")
             if not abiertas:
@@ -211,6 +357,8 @@ def _boton(c: dict) -> None:
             _cerrar(c, chat, quien, resto)
         elif accion == "bo":
             _borrar(c, chat, quien, resto)
+        elif accion in ("hg", "hc", "hx"):
+            _sobre_hoja(c, chat, quien, accion, int(resto))
         else:
             n.responder_boton(c["id"])
     except (ValueError, KeyError):

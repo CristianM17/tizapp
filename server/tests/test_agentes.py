@@ -230,8 +230,7 @@ def test_aprobar_jugar_cerrar_y_proponer_refuerzo(bot, cliente):
 
 def test_sin_clave_del_modelo_se_dice_y_no_se_inventa(bot, monkeypatch):
     decir, _, enviados = bot
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     decir("Evaluación de fracciones para niños de 9 años")
     assert "falta configurar la clave del modelo" in enviados[-1]["texto"] and _agentes() == []
 
@@ -239,8 +238,7 @@ def test_sin_clave_del_modelo_se_dice_y_no_se_inventa(bot, monkeypatch):
 def test_el_cierre_sin_modelo_entrega_el_excel_con_el_calculo_directo(cliente, publicar, monkeypatch):
     from tizapp import notificador, trabajos
 
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     notificador._consola.enviados.clear()
     codigo, _, _ = publicar()
     cliente.post(f"/api/sesion/{codigo}/participante", json={"nombre": "Sofía"})

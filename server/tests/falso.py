@@ -35,6 +35,13 @@ def pregunta(enunciado: str, correcta: int | None = None, **cambios) -> dict:
     }
 
 
+def hoja(nombre: str | None, letras: str, **cambios) -> dict:
+    """Lo que lee el Lector. letras: una por pregunta; "-" es sin marcar y "?" es dudosa."""
+    marcas = [{"numero": n, "marcada": {"-": "ninguna", "?": "dudosa"}.get(letra, letra),
+               "nota": "dos círculos rellenos" if letra == "?" else ""} for n, letra in enumerate(letras, 1)]
+    return {"es_hoja": True, "codigo": None, "nombre": nombre, "nombre_dudoso": False, "marcas": marcas, **cambios}
+
+
 def pedido(**cambios) -> dict:
     return {"es_pedido": True, "respuesta": "", "tema": "fracciones", "edad": 9, "categoria": "evaluacion", "modo": "individual",
             "cantidad_preguntas": 6, "minutos": None, "alumnos_esperados": None, "subtemas": SUBTEMAS, "indicaciones": "",
@@ -50,6 +57,7 @@ class Modelo:
         self.errores = set(errores)
         self.terco = terco
         self.juega = juega                    # función(herramientas) para el Probador
+        self.hojas: list[dict] = []           # lo que el Lector "ve" en cada foto, en orden
         self.llamadas: list[tuple[str, dict]] = []
         self.chat = SimpleNamespace(completions=self)
 
@@ -128,6 +136,9 @@ class Modelo:
             "grupos": [{"subtema": "comparar fracciones", "nombre": "Comparan mirando solo el número de abajo", "alumnos": con_fallos}]
             if con_fallos else [],
         }
+
+    def _lecturahoja(self, texto):
+        return self.hojas.pop(0)
 
     def _planrefuerzo(self, texto):
         return {"titulo": "¿Cuál pedazo es más grande?", "objetivo": "Comparar fracciones con el mismo numerador.",
